@@ -28,8 +28,8 @@ automated, so they are not evidence of use.
   here covers.
 - **Modular.** Parsing, persistence, the editor, and the UI stay separate
   modules. A design system replaces the UI through the adapter, not by forking.
-- **Saved work is safe.** Nothing overwrites a workspace without the person
-  asking for it.
+- **Saved work is safe.** Opening, upgrading, or idling never overwrites a
+  workspace. Only an edit, a transfer, or a confirmed Reset does.
 
 ## Now: fix what a review of the whole package found
 

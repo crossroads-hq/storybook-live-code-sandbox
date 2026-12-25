@@ -33,6 +33,7 @@ export const getJsxTags = (code: string): JsxTag[] => {
       let lastContentEnd = nameNode.to;
       const attributeNames: string[] = [];
       for (let child = nameNode.nextSibling; child && child.from < end.from; child = child.nextSibling) {
+        if (child.name.endsWith("Comment")) continue;
         lastContentEnd = child.to;
         const attributeName = child.name === "JSXAttribute" ? child.firstChild : null;
         if (attributeName) attributeNames.push(read(attributeName.from, attributeName.to));

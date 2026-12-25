@@ -232,3 +232,27 @@ test("lets the keyboard leave the editor", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(editor(page)).not.toBeFocused();
 });
+
+test("never covers the line being edited", async ({ page }) => {
+  await openSandbox(page);
+  await editor(page).fill(Array.from({ length: 60 }, (_, index) => `Line ${index}`).join("\n"));
+  await editor(page).press("ControlOrMeta+End");
+  const hint = page.getByText("Press Escape, then Tab, to leave the editor.");
+  await expect(hint).toBeVisible();
+  await expect.poll(async () => {
+    const line = await page.locator(".cm-line").last().boundingBox();
+    const cover = await hint.boundingBox();
+    return Boolean(line && cover && line.y + line.height <= cover.y);
+  }).toBe(true);
+});
+
+test("keeps dialogs inside a small window", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openSandbox(page);
+  await page.getByRole("button", { name: "History settings" }).click();
+  const box = await page.getByRole("dialog").boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

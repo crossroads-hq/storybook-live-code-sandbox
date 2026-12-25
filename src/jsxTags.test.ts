@@ -16,6 +16,12 @@ describe("JSX tags", () => {
     expect(getJsxTags("<Card tit")).toEqual([]);
   });
 
+  it("never offers an insertion point inside a comment", () => {
+    const commented = "<Button\n  // note\n  disabled /* why */\n>x</Button>";
+    expect(getJsxTags(commented)[0]?.insertionOffset).toBe(commented.indexOf(" /* why"));
+    expect(getJsxTags("<Button // note\n>x</Button>")[0]?.insertionOffset).toBe("<Button".length);
+  });
+
   it("does not count the outer edges of a tag as inside it", () => {
     const tags = getJsxTags("<A /><B />");
     expect(getJsxTagAtCursor(tags, 5)).toBeNull();

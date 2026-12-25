@@ -32,7 +32,7 @@ export const normalizeHistoryLimit = (value: number | undefined): number =>
     ? Math.min(MAX_HISTORY_LIMIT, Math.max(1, Math.floor(value ?? DEFAULT_HISTORY_LIMIT)))
     : DEFAULT_HISTORY_LIMIT;
 
-/** Asks a mounted workspace to save its latest draft before storage is read. */
+/** Asks a mounted workspace to save its latest draft. The workspace cancels the event if it cannot. */
 export const getLiveCodeSandboxFlushEvent = (storageKey: string) => `live-code-sandbox/flush:${storageKey}`;
 
 /**
@@ -384,7 +384,9 @@ export const addStoryToSandboxStorage = ({
     throw new Error("Story source is unavailable.");
   }
   // A workspace open on this page may hold typing it has not saved yet.
-  window.dispatchEvent(new Event(getLiveCodeSandboxFlushEvent(storageKey)));
+  const draftIsSaved = window.dispatchEvent(
+    new Event(getLiveCodeSandboxFlushEvent(storageKey), { cancelable: true }),
+  );
   const readResult = readSandboxStorage(
     storageKey,
     DEFAULT_CODE,
@@ -392,6 +394,7 @@ export const addStoryToSandboxStorage = ({
     historyLimit,
   );
   if (readResult.outcome === "unavailable") throw new Error("Sandbox storage is unavailable.");
+  if (!draftIsSaved) throw new Error("The open sandbox has changes that could not be saved.");
   if (readResult.outcome === "invalid") throw new Error("Saved sandbox data cannot be read.");
   const current = readResult.state;
   const inserted = insertSnippetSafely(current.code, normalizeLineEndings(code), current.cursor);

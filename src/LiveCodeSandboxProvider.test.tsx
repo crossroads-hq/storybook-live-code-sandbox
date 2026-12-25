@@ -920,4 +920,99 @@ describe("LiveCodeSandboxProvider", () => {
     await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
   });
+
+  it("reports the draft's own error when the saved preview is broken too", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("two-errors", JSON.stringify({
+      ...createDefaultStorage("<Missing />"),
+      lastSuccessfulCode: "<Gone />",
+    }));
+    renderSandbox("two-errors");
+    await screen.findByText(/Gone is not defined/);
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    await screen.findByText(/Preview was not updated:.*Missing is not defined/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(/Preview was not updated:.*Missing is not defined/)).toBeInTheDocument();
+  });
+
+  it("announces the same invalid draft again on the next Run", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("repeat-invalid", JSON.stringify({ ...createDefaultStorage(), code: "<Card" }));
+    renderSandbox("repeat-invalid");
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    const first = screen.getByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Preview was not run");
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
+  it("saves a draft again after a failed write", async () => {
+    const user = userEvent.setup();
+    renderSandbox("retry-write");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    expect(await screen.findByText(/Sandbox storage is full/)).toBeInTheDocument();
+    expect(() => addStoryToSandboxStorage({ storageKey: "retry-write", code: "<Link />", storyName: "Link" }))
+      .toThrow("could not be saved");
+    setItem.mockRestore();
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(safeParseStorage(window.localStorage.getItem("retry-write")).code).toBe("<Card />");
+  });
+
+  it("saves pending edits on unmount", async () => {
+    const user = userEvent.setup();
+    const view = renderSandbox("unmount-flush");
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    view.unmount();
+    expect(safeParseStorage(window.localStorage.getItem("unmount-flush")).code).toBe("<Card />");
+  });
+
+  it("protects unreadable data and writes nothing extra when the storage key changes", async () => {
+    window.localStorage.setItem("readable", JSON.stringify(createDefaultStorage("<Card />")));
+    window.localStorage.setItem("unreadable", "not-json");
+    window.localStorage.setItem("other", JSON.stringify(createDefaultStorage("<Link />")));
+    const sandbox = (storageKey: string) => (
+      <LiveCodeSandboxProvider registry={registry} scope={{ Button, Card, IconButton, Link }} storageKey={storageKey} />
+    );
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const view = render(sandbox("readable"));
+    for (const key of ["unreadable", "other"]) {
+      view.rerender(sandbox(key));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    view.unmount();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    expect(window.localStorage.getItem("unreadable")).toBe("not-json");
+  });
+
+  it("starts over without writing when another tab clears storage", async () => {
+    window.localStorage.setItem("cleared", "not-json");
+    const user = userEvent.setup();
+    renderSandbox("cleared");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    window.localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(safeParseStorage(window.localStorage.getItem("cleared")).code).toBe("<Card />");
+  });
+
+  it("does not write an older state back when the page closes during a sync", () => {
+    renderSandbox("close-during-sync");
+    const newer = JSON.stringify(createDefaultStorage("<Link />"));
+    window.localStorage.setItem("close-during-sync", newer);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "close-during-sync", newValue: newer }));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(window.localStorage.getItem("close-during-sync")).toBe(newer);
+  });
 });

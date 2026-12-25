@@ -44,6 +44,8 @@ type Notice = {
   actionLabel?: string;
   /** True for a failed Run, which stops applying once the draft changes. */
   aboutDraft?: boolean;
+  /** A new id renders a new alert, so the same failure is announced again. */
+  id?: number;
   message: string;
   onAction?: () => void;
   tone: "status" | "warning";
@@ -73,12 +75,6 @@ function useStableScope(scope: LiveCodeScope): LiveCodeScope {
   return stableRef.current;
 }
 
-/** Moves focus after a control removed itself, unless focus already went somewhere useful. */
-const recoverFocus = (getTarget: () => HTMLElement | null | undefined) => {
-  requestAnimationFrame(() => {
-    if (!document.activeElement || document.activeElement === document.body) getTarget()?.focus();
-  });
-};
 
 function RuntimeErrorReporter({ onError }: { onError: (message: string) => void }) {
   const { error } = useContext(LiveContext);
@@ -199,6 +195,7 @@ export function LiveCodeSandboxProvider({
   const typingCheckpointTimeoutRef = useRef<number | undefined>(undefined);
   const runButtonRef = useRef<HTMLButtonElement | null>(null);
   const runIdRef = useRef(0);
+  const focusFrameRef = useRef(0);
   // The state object that storage already holds. A tab saves only its own changes.
   const savedStateRef = useRef<LiveCodeSandboxStorage | null>(
     initialStorageResult.outcome === "loaded" ? initialStorageResult.state : null,
@@ -211,7 +208,10 @@ export function LiveCodeSandboxProvider({
   stateRef.current = state;
 
   useEffect(() => {
-    return () => window.clearTimeout(typingCheckpointTimeoutRef.current);
+    return () => {
+      window.clearTimeout(typingCheckpointTimeoutRef.current);
+      window.cancelAnimationFrame(focusFrameRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -271,11 +271,14 @@ export function LiveCodeSandboxProvider({
 
   useEffect(() => {
     const flushEvent = getLiveCodeSandboxFlushEvent(storageKey);
+    const onFlush = (event: Event) => {
+      if (saveState()?.ok === false) event.preventDefault();
+    };
     window.addEventListener("pagehide", saveState);
-    window.addEventListener(flushEvent, saveState);
+    window.addEventListener(flushEvent, onFlush);
     return () => {
       window.removeEventListener("pagehide", saveState);
-      window.removeEventListener(flushEvent, saveState);
+      window.removeEventListener(flushEvent, onFlush);
       saveState();
     };
   }, [saveState, storageKey]);
@@ -285,6 +288,8 @@ export function LiveCodeSandboxProvider({
       const view = editorViewRef.current;
       const codeChanged = remote.code !== stateRef.current.code;
       const next = view ? { ...remote, cursor: applyRemoteCode(view, remote.code, remote.cursor) } : remote;
+      // The page can close before the next render, so the latest state is recorded now.
+      stateRef.current = next;
       if (alreadySaved) savedStateRef.current = next;
       setState(next);
       if (!codeChanged) return;
@@ -294,10 +299,12 @@ export function LiveCodeSandboxProvider({
     };
     const parse = (payload: unknown) => parseSandboxStoragePayload(payload, checkpointInterval, historyLimit);
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== storageKey) return;
+      // A null key means the whole store was cleared.
+      if (event.key !== null && event.key !== storageKey) return;
       if (event.newValue === null) {
         const next = createDefaultStorage(initialCode, checkpointInterval, historyLimit);
         unreadableStorageRef.current = false;
+        stateRef.current = next;
         savedStateRef.current = next;
         setPendingRun(null);
         setState(next);
@@ -455,11 +462,24 @@ export function LiveCodeSandboxProvider({
     }, 0);
   }, []);
 
+  // Only the latest request may move focus.
+  const scheduleFocus = useCallback((moveFocus: () => void) => {
+    window.cancelAnimationFrame(focusFrameRef.current);
+    focusFrameRef.current = window.requestAnimationFrame(moveFocus);
+  }, []);
+
+  /** Moves focus after a control removed itself, unless focus already went somewhere useful. */
+  const recoverFocus = useCallback((getTarget: () => HTMLElement | null | undefined) => {
+    scheduleFocus(() => {
+      if (!document.activeElement || document.activeElement === document.body) getTarget()?.focus();
+    });
+  }, [scheduleFocus]);
+
   const focusEditor = useCallback(() => {
     // The narrow layout shows one pane at a time, so the editor may only appear with the next render.
     setActiveWorkspaceTab("code");
-    requestAnimationFrame(() => editorViewRef.current?.focus());
-  }, []);
+    scheduleFocus(() => editorViewRef.current?.focus());
+  }, [scheduleFocus]);
 
   const insertText = useCallback((text: string, offset: number) => {
     const current = stateRef.current;
@@ -563,14 +583,14 @@ export function LiveCodeSandboxProvider({
     recoverFocus(() => {
       const chips = checkpointListRef.current?.children;
       const chip = chips?.[Math.min(index, chips.length - 1)];
-      return chip?.querySelector<HTMLElement>("button") ?? resetTriggerRef.current;
+      return chip?.querySelector<HTMLElement>("button") ?? runButtonRef.current;
     });
-  }, []);
+  }, [recoverFocus]);
 
   const dismissNotice = useCallback(() => {
     setNotice(null);
     recoverFocus(() => runButtonRef.current);
-  }, []);
+  }, [recoverFocus]);
 
   const deleteCheckpoint = useCallback((checkpoint: LiveCodeCheckpoint) => {
     const index = stateRef.current.checkpoints.findIndex((item) => item.id === checkpoint.id);
@@ -621,7 +641,7 @@ export function LiveCodeSandboxProvider({
     const current = stateRef.current;
     const diagnostic = validateJsx(current.code);
     if (diagnostic) {
-      setNotice({ aboutDraft: true, message: `Preview was not run: ${diagnostic}`, tone: "warning" });
+      setNotice({ aboutDraft: true, id: ++runIdRef.current, message: `Preview was not run: ${diagnostic}`, tone: "warning" });
       return;
     }
     setNotice(null);
@@ -795,7 +815,11 @@ export function LiveCodeSandboxProvider({
             }} role="tabpanel">
             <LiveProvider key={previewVersion} code={pendingRun?.previewCode ?? getPreviewCode(state.lastSuccessfulCode)} scope={liveScope} noInline={false}>
               <RuntimeErrorReporter onError={(message) => {
-                if (!pendingRun) setNotice({ message: `Preview could not render: ${message}`, tone: "warning" });
+                if (pendingRun) return;
+                // After a failed Run the older preview returns. If it fails too, the draft's own error matters more.
+                setNotice((current) => current?.aboutDraft
+                  ? current
+                  : { message: `Preview could not render: ${message}`, tone: "warning" });
               }} />
               <RunResultReporter pendingRun={pendingRun} onError={failRun} onSuccess={completeRun} />
               <LivePreview />
@@ -813,7 +837,7 @@ export function LiveCodeSandboxProvider({
         <div className="sb-live-code-sandbox__notices" role={ui?.renderNotification ? undefined : "status"}>
           {notice?.tone === "status" ? <SandboxNotification actionLabel={notice.actionLabel} message={notice.message} onAction={notice.onAction} onDismiss={dismissNotice} tone="status" ui={ui} /> : null}
         </div>
-        {notice?.tone === "warning" ? <SandboxNotification actionLabel={notice.actionLabel} message={notice.message} onAction={notice.onAction} onDismiss={dismissNotice} tone="warning" ui={ui} /> : null}
+        {notice?.tone === "warning" ? <SandboxNotification key={notice.id} actionLabel={notice.actionLabel} message={notice.message} onAction={notice.onAction} onDismiss={dismissNotice} tone="warning" ui={ui} /> : null}
         <SandboxDialog
           cancelLabel="Cancel"
           confirmLabel="Reset"

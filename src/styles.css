@@ -262,13 +262,12 @@
   font-weight: var(--cr-font-weight-regular, 400);
 }
 
-.sb-live-code-sandbox__editorPane { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; overflow: auto; border-inline-end: 1px solid var(--sb-sandbox-border); }
+.sb-live-code-sandbox__editorPane { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-inline-end: 1px solid var(--sb-sandbox-border); }
 /* Source code reads left to right, also on a right-to-left page. */
-.sb-live-code-sandbox__editorHost { direction: ltr; display: grid; flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); text-align: left; }
+.sb-live-code-sandbox__editorHost { direction: ltr; display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; text-align: left; }
 .sb-live-code-sandbox__editorHost:focus-within + .sb-live-code-sandbox__editorEmpty { display: none; }
 .sb-live-code-sandbox__editorHint {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   margin: 0;
   padding: 4px 12px;
   background: var(--sb-sandbox-surface);
@@ -313,8 +312,8 @@
 }
 .sb-live-code-sandbox__toast--warning { border-color: var(--sb-sandbox-danger); color: var(--sb-sandbox-danger); }
 
-.sb-live-code-sandbox__dialogBackdrop { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.4); }
-.sb-live-code-sandbox__dialog { display: grid; gap: 12px; width: min(440px, 100%); padding: 20px; border: 1px solid var(--sb-sandbox-border); border-radius: 8px; background: var(--sb-sandbox-bg); color: var(--sb-sandbox-text); }
+.sb-live-code-sandbox__dialogBackdrop { position: absolute; inset: 0; z-index: 4; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.4); }
+.sb-live-code-sandbox__dialog { display: grid; gap: 12px; box-sizing: border-box; max-height: 100%; overflow: auto; width: min(440px, 100%); padding: 20px; border: 1px solid var(--sb-sandbox-border); border-radius: 8px; background: var(--sb-sandbox-bg); color: var(--sb-sandbox-text); }
 .sb-live-code-sandbox__dialog h2,
 .sb-live-code-sandbox__dialog p { margin: 0; }
 .sb-live-code-sandbox__dialog > div:last-child { display: flex; justify-content: flex-end; gap: 8px; }
@@ -326,6 +325,7 @@
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) { grid-template-rows: auto auto minmax(320px, 1fr); overflow-y: auto; }
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__toast,
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { position: fixed; }
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { padding: 4px; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -356,6 +356,8 @@
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) input:focus-visible {
     outline-color: Highlight;
   }
+  /* The browser would replace the text color but keep the fill, which hides the label. */
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) [data-pressed="true"] > button { forced-color-adjust: none; }
 }
 
 .sb-live-code-sandbox--crossroads {

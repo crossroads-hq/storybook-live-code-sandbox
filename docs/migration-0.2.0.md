@@ -16,6 +16,7 @@ Some behavior also changed:
   Adapters still receive `options` and `onOptionSelect`.
 - The Run button is no longer disabled while a run is in progress, so it keeps keyboard focus.
 - Checkpoint button names include the time.
+- In the narrow layout, inserting a component opens Code and a successful run opens Preview.
 - Several root helpers are deprecated. See the
   [compatibility policy](./COMPATIBILITY.md).
 
@@ -84,13 +85,14 @@ longer see it:
 
 ## Rejection reasons
 
-The rejection carries the messages the synchronous version threw, and one new one:
+The rejection carries the messages the synchronous version threw, and two new ones:
 
 | Message | Cause |
 | --- | --- |
 | `Story source is unavailable.` | Empty or whitespace-only source, or no `window`. |
 | `Sandbox storage is unavailable.` | The browser refused access to the store. |
 | `Saved sandbox data cannot be read.` | The saved workspace is damaged or from a newer version. It is left unchanged. |
+| `The open sandbox has changes that could not be saved.` | A workspace open on the same page could not store its draft, and the transfer would have replaced it. |
 | `Sandbox storage quota was exceeded.` | The write exceeded the available quota. |
 | `No safe top-level insertion point is available.` | The saved cursor is not at a position where a top-level insertion is safe. |
 
