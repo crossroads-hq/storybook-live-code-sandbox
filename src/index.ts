@@ -1,13 +1,13 @@
-export { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider";
-export { withLiveCodeSandbox } from "./preview";
-export { LIVE_CODE_SANDBOX_OPEN_EVENT, getLiveCodeSandboxSyncEvent, requestLiveCodeSandboxOpen } from "./events";
-export { validateLiveCodeRegistry } from "./registryValidation";
+export { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider.js";
+export { withLiveCodeSandbox } from "./preview.js";
+export { LIVE_CODE_SANDBOX_OPEN_EVENT, getLiveCodeSandboxSyncEvent, requestLiveCodeSandboxOpen } from "./events.js";
+export { validateLiveCodeRegistry } from "./registryValidation.js";
 export {
   DEFAULT_CHECKPOINT_INTERVAL,
   DEFAULT_CODE,
   DEFAULT_HISTORY_LIMIT,
   MAX_HISTORY_LIMIT,
-} from "./editorState";
+} from "./editorState.js";
 export {
   addRequiredPropsToSnippet,
   addStoryToSandboxStorage,
@@ -17,7 +17,7 @@ export {
   insertSnippetSafely,
   safeParseStorage,
   validateJsx,
-} from "./deprecated";
+} from "./deprecated.js";
 export type {
   AddStoryToSandboxInput,
   LiveCodeRegistryExample,
@@ -31,4 +31,4 @@ export type {
   LiveCodeSandboxStorage,
   LiveCodeScope,
   SandboxWorkspaceProps,
-} from "./types";
+} from "./types.js";

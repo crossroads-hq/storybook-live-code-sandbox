@@ -3,9 +3,9 @@ import { EditorView } from "@codemirror/view";
 import userEvent from "@testing-library/user-event";
 import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider";
-import { addStoryToSandboxStorage, createDefaultStorage, safeParseStorage } from "./editorState";
-import { getLiveCodeSandboxSyncEvent } from "./events";
+import { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider.js";
+import { addStoryToSandboxStorage, createDefaultStorage, safeParseStorage } from "./editorState.js";
+import { getLiveCodeSandboxSyncEvent } from "./events.js";
 
 const registry = [
   {

@@ -8,7 +8,7 @@ import type {
   SandboxNotificationProps,
   SandboxSurfaceProps,
   SandboxTabsProps,
-} from "./types";
+} from "./types.js";
 
 export function SandboxButton({ ui, ...props }: SandboxButtonProps & { ui?: LiveCodeSandboxUIAdapter }) {
   if (ui?.renderButton) return ui.renderButton(props);

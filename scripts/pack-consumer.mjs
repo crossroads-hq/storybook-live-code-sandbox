@@ -69,7 +69,8 @@ fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], consumer);
 
 const errors = [];
-for (const name of ["react", "react-dom", "@codemirror/state"]) {
+const codeMirrorPackages = Object.keys(packageJson.dependencies).filter((name) => name.startsWith("@codemirror/"));
+for (const name of ["react", "react-dom", ...codeMirrorPackages]) {
   const copies = findPackageCopies(consumer, name);
   if (copies.length !== 1) errors.push(`expected one copy of ${name}, found ${copies.length}: ${copies.join(", ")}`);
 }
@@ -90,6 +91,34 @@ try {
   run(process.execPath, ["--input-type=module", "--eval", probe], consumer);
 } catch {
   errors.push("a public entry point could not be imported");
+}
+// NodeNext resolution is stricter than a bundler's: an import without its file
+// extension silently turns the public types into `any`.
+fs.writeFileSync(path.join(consumer, "types-check.mts"), `
+import type { LiveCodeRegistryItem, LiveCodeSandboxProvider } from "${packageJson.name}";
+import type { withLiveCodeSandbox } from "${packageJson.name}/preview";
+import type { requestLiveCodeSandboxOpen } from "${packageJson.name}/events";
+import type { addStoryToSandboxStorage } from "${packageJson.name}/storage";
+import type { defaultLiveCodeSandboxArtifact } from "${packageJson.name}/artifacts/default";
+import type { createCrossroadsUIArtifact } from "${packageJson.name}/artifacts/crossroads-ui";
+type IsAny<T> = 0 extends 1 & T ? true : false;
+const isAny: [
+  IsAny<LiveCodeRegistryItem>, IsAny<Parameters<typeof LiveCodeSandboxProvider>[0]>,
+  IsAny<Parameters<typeof withLiveCodeSandbox>[0]>, IsAny<Parameters<typeof requestLiveCodeSandboxOpen>[0]>,
+  IsAny<Parameters<typeof addStoryToSandboxStorage>[0]>, IsAny<typeof defaultLiveCodeSandboxArtifact>,
+  IsAny<Parameters<typeof createCrossroadsUIArtifact>[0]>,
+] = [false, false, false, false, false, false, false];
+void isAny;
+`);
+for (const resolution of ["nodenext", "bundler"]) {
+  try {
+    execFileSync(process.execPath, [
+      path.join(consumer, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--target", "es2022", "--types", "react",
+      "--module", resolution === "bundler" ? "esnext" : resolution, "--moduleResolution", resolution, "types-check.mts",
+    ], { cwd: consumer, stdio: "inherit" });
+  } catch {
+    errors.push(`the published types fail under ${resolution} resolution`);
+  }
 }
 if (errors.length) {
   console.error(["Packed consumer check failed:", ...errors.map((error) => `- ${error}`)].join("\n"));

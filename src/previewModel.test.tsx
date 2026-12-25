@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { LiveError, LivePreview, LiveProvider } from "react-live";
 import { describe, expect, it } from "vitest";
-import { getPreviewCode, validateJsx } from "./editorState";
+import { getPreviewCode, validateJsx } from "./editorState.js";
 
 // These assertions are the evidence behind docs/preview-model.md. They describe
 // the boundary of what the preview can evaluate, including the cases that fail

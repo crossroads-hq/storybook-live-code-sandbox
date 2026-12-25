@@ -4,8 +4,8 @@ import type { EditorView } from "@codemirror/view";
 import { LiveContext, LiveError, LivePreview, LiveProvider } from "react-live";
 import * as React from "react";
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { LiveCodeEditor, applyRemoteCode, type EditorChangeKind } from "./LiveCodeEditor";
-import { SandboxRegistry, type RegistryTab } from "./SandboxRegistry";
+import { LiveCodeEditor, applyRemoteCode, type EditorChangeKind } from "./LiveCodeEditor.js";
+import { SandboxRegistry, type RegistryTab } from "./SandboxRegistry.js";
 import {
   DEFAULT_CHECKPOINT_INTERVAL,
   DEFAULT_CODE,
@@ -26,8 +26,8 @@ import {
   readSandboxStorage,
   validateJsx,
   writeSandboxStorage,
-} from "./editorState";
-import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags";
+} from "./editorState.js";
+import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags.js";
 import type {
   LiveCodeCheckpoint,
   LiveCodeRegistryItem,
@@ -35,10 +35,10 @@ import type {
   LiveCodeSandboxProviderProps,
   LiveCodeSandboxStorage,
   LiveCodeScope,
-} from "./types";
-import { getLiveCodeSandboxSyncEvent } from "./events";
-import { validateLiveCodeRegistry } from "./registryValidation";
-import { SandboxButton, SandboxChip, SandboxDialog, SandboxField, SandboxNotification, SandboxSurface, SandboxTabs } from "./ui";
+} from "./types.js";
+import { getLiveCodeSandboxSyncEvent } from "./events.js";
+import { validateLiveCodeRegistry } from "./registryValidation.js";
+import { SandboxButton, SandboxChip, SandboxDialog, SandboxField, SandboxNotification, SandboxSurface, SandboxTabs } from "./ui.js";
 import "./styles.css";
 
 type Notice = {

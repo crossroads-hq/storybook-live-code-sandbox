@@ -1,6 +1,6 @@
 import type * as React from "react";
-import { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider";
-import type { LiveCodeSandboxConfig } from "./types";
+import { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider.js";
+import type { LiveCodeSandboxConfig } from "./types.js";
 
 type StorybookDecorator = (Story: React.ComponentType) => React.ReactElement;
 
@@ -19,4 +19,4 @@ export type {
   LiveCodeRegistryProp,
   LiveCodeSandboxConfig,
   LiveCodeScope,
-} from "./types";
+} from "./types.js";

@@ -16,7 +16,7 @@ import {
   safeParseStorage,
   validateJsx,
   writeSandboxStorage,
-} from "./editorState";
+} from "./editorState.js";
 
 describe("insertSnippet", () => {
   it("inserts at a cursor", () => {

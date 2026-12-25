@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateLiveCodeRegistry } from "./registryValidation";
+import { validateLiveCodeRegistry } from "./registryValidation.js";
 
 const Button = () => null;
 
