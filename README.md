@@ -24,7 +24,7 @@ The example intentionally links `file:../..`, so repository development and
 browser verification exercise the current checkout instead of the last
 published npm version.
 
-Open the `Tools/Live Sandbox` story, insert components from the sidebar, paste JSX, or copy examples from the demo stories. See the [quick-start guide](https://github.com/tsviser/storybook-live-code-sandbox/blob/main/docs/quick-start.md) and [basic Storybook example](https://github.com/tsviser/storybook-live-code-sandbox/tree/main/examples/basic-storybook) in GitHub.
+Open the `Tools/Live Sandbox` story, insert components from the sidebar, paste JSX, or copy examples from the demo stories. See the [quick-start guide](https://github.com/crossroads-hq/storybook-live-code-sandbox/blob/main/docs/quick-start.md) and [basic Storybook example](https://github.com/crossroads-hq/storybook-live-code-sandbox/tree/main/examples/basic-storybook) in GitHub.
 
 For governed, read-only discovery by the Crossroads Agent System, see the [integration contract](./docs/CROSSROADS_AGENT_INTEGRATION.md).
 
@@ -150,7 +150,7 @@ Upgrading from `0.1.x` requires one change: `addStoryToSandboxStorage` on the `.
 ## Supported versions
 
 - Node.js `20.19+` or `22.12+`; CI verifies Node 20.19, 22.12, and 24.
-- npm 10 or 11.
+- Any npm version that ships with those Node.js releases. This repository itself uses npm 10 and 11.
 - React and React DOM 18 or 19, with matching major versions.
 - Storybook 10.x or 11.x. Storybook 11 itself requires Node.js `22.12+`.
 - Current Playwright Chromium, Firefox, and WebKit engines used by this repository.

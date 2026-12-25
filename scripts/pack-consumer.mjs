@@ -2,7 +2,9 @@
 // that it works as a published package would. The linked example cannot show a
 // file missing from the tarball, an undeclared dependency, or a second React.
 //
-//   node scripts/pack-consumer.mjs <directory> [--react <version>] [--storybook <version>]
+//   node scripts/pack-consumer.mjs <directory> [--react <version>] [--storybook <version>] [--tarball <file>]
+//
+// Without --tarball it packs the current checkout.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -39,7 +41,7 @@ function findPackageCopies(directory, name) {
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { react: { type: "string" }, storybook: { type: "string" } },
+  options: { react: { type: "string" }, storybook: { type: "string" }, tarball: { type: "string" } },
 });
 if (positionals.length !== 1) throw new Error("Name the directory to create the consumer in.");
 const consumer = path.resolve(positionals[0]);
@@ -50,7 +52,8 @@ fs.cpSync(example, consumer, {
   filter: (source) => !generated.has(path.basename(source)),
 });
 // npm still runs the prepare build here, and its output mixes with --json, so the file itself is read.
-run("npm", ["pack", "--ignore-scripts", "--pack-destination", consumer], root);
+if (values.tarball) fs.copyFileSync(values.tarball, path.join(consumer, path.basename(values.tarball)));
+else run("npm", ["pack", "--ignore-scripts", "--pack-destination", consumer], root);
 const filename = fs.readdirSync(consumer).find((name) => name.endsWith(".tgz"));
 const tarball = fs.readFileSync(path.join(consumer, filename));
 const integrity = `sha512-${createHash("sha512").update(tarball).digest("base64")}`;
@@ -69,7 +72,8 @@ fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], consumer);
 
 const errors = [];
-for (const name of ["react", "react-dom", "@codemirror/state"]) {
+const codeMirrorPackages = Object.keys(packageJson.dependencies).filter((name) => name.startsWith("@codemirror/"));
+for (const name of ["react", "react-dom", ...codeMirrorPackages]) {
   const copies = findPackageCopies(consumer, name);
   if (copies.length !== 1) errors.push(`expected one copy of ${name}, found ${copies.length}: ${copies.join(", ")}`);
 }
@@ -90,6 +94,26 @@ try {
   run(process.execPath, ["--input-type=module", "--eval", probe], consumer);
 } catch {
   errors.push("a public entry point could not be imported");
+}
+// NodeNext resolution is stricter than a bundler's: a declaration that imports
+// its neighbor without a file extension loses its types. Library checking stays
+// on, because that is what reports it.
+const typedSpecifiers = Object.entries(packageJson.exports)
+  .filter(([, entry]) => entry.types)
+  .map(([subpath]) => path.posix.join(packageJson.name, subpath));
+fs.writeFileSync(
+  path.join(consumer, "types-check.mts"),
+  typedSpecifiers.map((specifier, index) => `export type * as entry${index} from "${specifier}";\n`).join(""),
+);
+for (const resolution of ["nodenext", "bundler"]) {
+  try {
+    execFileSync(process.execPath, [
+      path.join(consumer, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--target", "es2022", "--types", "react",
+      "--module", resolution === "bundler" ? "esnext" : resolution, "--moduleResolution", resolution, "types-check.mts",
+    ], { cwd: consumer, stdio: "inherit" });
+  } catch {
+    errors.push(`the published types fail under ${resolution} resolution`);
+  }
 }
 if (errors.length) {
   console.error(["Packed consumer check failed:", ...errors.map((error) => `- ${error}`)].join("\n"));

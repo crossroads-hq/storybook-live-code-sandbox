@@ -1,12 +1,12 @@
 import {
   addRequiredPropsToSnippet,
   getSafeTopLevelInsertionOffset,
-} from "./editorState";
+} from "./editorState.js";
 import type {
   LiveCodeRegistryItem,
   LiveCodeRegistryValidationIssue,
   LiveCodeScope,
-} from "./types";
+} from "./types.js";
 
 const identifierPattern = /^[A-Za-z_$][\w$]*$/;
 const propNamePattern = /^[A-Za-z_:][\w:.-]*$/;

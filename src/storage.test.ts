@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addStoryToSandboxStorage } from "./storage";
-import { safeParseStorage } from "./editorState";
+import { addStoryToSandboxStorage } from "./storage.js";
+import { safeParseStorage } from "./editorState.js";
 
 const STORAGE_KEY = "storage-entry-test";
 

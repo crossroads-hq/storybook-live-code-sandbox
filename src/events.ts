@@ -1,4 +1,4 @@
-import type { LiveCodeSandboxChannel } from "./types";
+import type { LiveCodeSandboxChannel } from "./types.js";
 
 export const LIVE_CODE_SANDBOX_OPEN_EVENT = "live-code-sandbox/open";
 export const getLiveCodeSandboxSyncEvent = (storageKey: string) => `live-code-sandbox/sync:${storageKey}`;

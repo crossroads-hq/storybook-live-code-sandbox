@@ -1,4 +1,4 @@
-import type { LiveCodeSandboxUIAdapter } from "../types";
+import type { LiveCodeSandboxUIAdapter } from "../types.js";
 
 export function createCrossroadsUIArtifact(
   adapter: LiveCodeSandboxUIAdapter,

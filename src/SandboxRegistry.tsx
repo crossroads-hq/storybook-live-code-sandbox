@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
-import type { LiveCodeRegistryItem, LiveCodeRegistryProp, LiveCodeSandboxUIAdapter } from "./types";
-import { getStringLiteralOptions } from "./editorState";
-import { SandboxButton, SandboxChip, SandboxField, SandboxTabs } from "./ui";
+import type { LiveCodeRegistryItem, LiveCodeRegistryProp, LiveCodeSandboxUIAdapter } from "./types.js";
+import { getStringLiteralOptions } from "./editorState.js";
+import { SandboxButton, SandboxChip, SandboxField, SandboxTabs } from "./ui.js";
 
 export type RegistryTab = "components" | "props";
 const OTHER_CATEGORY = "__other__";

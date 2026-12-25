@@ -5,6 +5,9 @@ subpath is asynchronous. If you do not import that subpath, upgrading needs no c
 Persisted workspaces are unaffected: storage is still at version 3 and still migrates versions 1
 and 2 on read.
 
+The peer ranges now have upper limits: React and React DOM `>=18 <20`, and Storybook `>=10 <12`.
+A newer major needs a release of this package that has been tested with it.
+
 Some behavior also changed:
 
 - Saved data that this version cannot read is kept, and nothing is saved until the person chooses

@@ -1,4 +1,4 @@
-import type { AddStoryToSandboxInput, LiveCodeSandboxStorage } from "./types";
+import type { AddStoryToSandboxInput, LiveCodeSandboxStorage } from "./types.js";
 
 /**
  * Docs-side entry point for transferring a story's displayed source into the
@@ -16,8 +16,8 @@ import type { AddStoryToSandboxInput, LiveCodeSandboxStorage } from "./types";
 export async function addStoryToSandboxStorage(
   input: AddStoryToSandboxInput,
 ): Promise<LiveCodeSandboxStorage> {
-  const { addStoryToSandboxStorage: transfer } = await import("./editorState");
+  const { addStoryToSandboxStorage: transfer } = await import("./editorState.js");
   return transfer(input);
 }
 
-export type { AddStoryToSandboxInput, LiveCodeSandboxStorage } from "./types";
+export type { AddStoryToSandboxInput, LiveCodeSandboxStorage } from "./types.js";

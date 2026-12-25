@@ -3,9 +3,9 @@ import type {
   LiveCodeCheckpoint,
   LiveCodeRegistryProp,
   LiveCodeSandboxStorage,
-} from "./types";
-import { getLiveCodeSandboxSyncEvent } from "./events";
-import { getJsxTags, parseJsxSource } from "./jsxTags";
+} from "./types.js";
+import { getLiveCodeSandboxSyncEvent } from "./events.js";
+import { getJsxTags, parseJsxSource } from "./jsxTags.js";
 
 export const DEFAULT_CODE = "";
 export const DEFAULT_CHECKPOINT_INTERVAL = 5;

@@ -1,4 +1,4 @@
-import * as editorState from "./editorState";
+import * as editorState from "./editorState.js";
 
 /** @deprecated Import the asynchronous version from `storybook-live-code-sandbox/storage`. */
 export const addStoryToSandboxStorage = editorState.addStoryToSandboxStorage;

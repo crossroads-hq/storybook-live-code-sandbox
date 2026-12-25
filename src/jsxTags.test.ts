@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags";
+import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags.js";
 
 const code = '<Card title="a > b"><Menu.Item onSelect={() => 1} {...rest} aria-label="x" /></Card><Button />';
 

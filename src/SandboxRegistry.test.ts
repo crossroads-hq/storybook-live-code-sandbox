@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortRegistryCategories } from "./SandboxRegistry";
+import { sortRegistryCategories } from "./SandboxRegistry.js";
 
 describe("sortRegistryCategories", () => {
   it("puts common composition categories before lower-priority groups", () => {
