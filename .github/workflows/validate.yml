@@ -132,6 +132,20 @@ jobs:
           npm run example:build
           npm run size:check
 
+      # The linked example above cannot show a file missing from the tarball, an
+      # undeclared dependency, or a second React. This installs the package the
+      # way npm delivers it, on both Storybook majors.
+      - name: Install the packed package into a separate Storybook
+        run: npm run consumer:pack -- "$RUNNER_TEMP/consumer" --react ${{ matrix.react }} --storybook ${{ matrix.storybook }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the sandbox tests against the packed package
+        env:
+          SANDBOX_CONSUMER_DIR: ${{ runner.temp }}/consumer
+        run: npm run test:browser -- --project=chromium --project=mobile-chromium
+
   workflow-lint:
     name: Workflow lint
     # Shared actionlint + zizmor from the control plane. This repository is

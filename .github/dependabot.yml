@@ -33,6 +33,9 @@ updates:
       # TypeScript 7 no longer ships. Lift this when the plugin supports 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Storybook declares ^0.7.0 of this plugin as its peer range.
+      - dependency-name: "@joshwooding/vite-plugin-react-docgen-typescript"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

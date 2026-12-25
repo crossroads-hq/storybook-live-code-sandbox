@@ -17,6 +17,8 @@ Some behavior also changed:
 - The Run button is no longer disabled while a run is in progress, so it keeps keyboard focus.
 - Checkpoint button names include the time.
 - In the narrow layout, inserting a component opens Code and a successful run opens Preview.
+- CodeMirror and `react-live` are no longer copied into the package. They install as ordinary
+  dependencies, as `package.json` already declared.
 - Several root helpers are deprecated. See the
   [compatibility policy](./COMPATIBILITY.md).
 

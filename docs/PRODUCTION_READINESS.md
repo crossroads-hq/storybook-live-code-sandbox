@@ -31,29 +31,24 @@ automated, so they are not evidence of use.
 - **Saved work is safe.** Opening, upgrading, or idling never overwrites a
   workspace. Only an edit, a transfer, or a confirmed Reset does.
 
-## Now: fix what a review of the whole package found
+## Done: fix what a review of the whole package found
 
 An architecture, product, and UX review on 2026-12-25 reproduced defects that
-the earlier "P0 complete" status had missed. Each has a regression test.
+the earlier "P0 complete" status had missed: stuck runs and CRLF source (#72),
+lost work (#73), misplaced props (#74), and layout, keyboard, and contrast
+problems (#75). #76 fixed them, with regression tests.
 
-| Area | Outcome | Issue |
-| --- | --- | --- |
-| Run and line endings | A valid draft always runs; CRLF source loads | #72 |
-| Saved work | Unreadable data is kept, and an idle tab never writes over another tab | #73 |
-| Prop insertion | A prop always lands inside its component's tag, as valid JSX | #74 |
-| Layout, keyboard, contrast | The sandbox works in the normal Storybook shell and at 400% zoom | #75 |
+## Now: prove the package as people receive it
 
-Gate: the four issues are closed and CI passes on `main`.
-
-## Next: prove the package as people receive it
-
-1. CI packs the package, installs the tarball into a separate Storybook, builds
-   it, and imports every public entry point.
-2. The packed consumer loads one copy of React.
-3. The Chromium core flow runs on Storybook 10 and 11, not only on 11.
-4. The published code ships with the license notices it needs, or does not
-   bundle third-party code.
-5. The API and storage contract is accepted as alpha-stable (#30).
+1. **Done.** CI installs the packed tarball into a separate Storybook, imports
+   every public entry point, and builds it.
+2. **Done.** The same check fails if a second copy of React or CodeMirror is
+   installed.
+3. **Done.** The Chromium tests run against that tarball on Storybook 10.6 with
+   React 18 and on Storybook 11.1 with React 19.
+4. **Done.** The package bundles no third-party code. Its dependencies install
+   with their own licenses.
+5. **Open.** The API and storage contract is accepted as alpha-stable (#30).
 
 Gate: all five hold on one commit. That commit and its tarball are the release
 candidate (#31). There is no separate npm prerelease.
