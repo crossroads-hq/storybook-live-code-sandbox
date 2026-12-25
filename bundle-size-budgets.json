@@ -9,18 +9,18 @@
       "directory": "dist",
       "include": ["**/*.js", "**/*.css"],
       "expectedFiles": 9,
-      "maxBytes": 950000,
-      "maxGzipBytes": 250000
+      "maxBytes": 85000,
+      "maxGzipBytes": 25000
     },
     {
       "id": "package-editor-parser",
-      "label": "Published editor/parser chunk",
+      "label": "Published parsing and storage chunk",
       "scope": "package",
       "directory": "dist",
       "include": ["editorState-*.js"],
       "expectedFiles": 1,
-      "maxBytes": 480000,
-      "maxGzipBytes": 145000
+      "maxBytes": 12000,
+      "maxGzipBytes": 5000
     },
     {
       "id": "consumer-sandbox",

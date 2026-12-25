@@ -70,6 +70,7 @@
     "size:check:package": "node scripts/check-bundle-size.mjs --scope package",
     "integration:check": "node scripts/validate-integration.mjs",
     "integration:test": "node --test scripts/validate-integration.test.mjs scripts/check-consistency.test.mjs scripts/check-bundle-size.test.mjs",
+    "consumer:pack": "node scripts/pack-consumer.mjs",
     "example:build": "npm --prefix examples/basic-storybook run build-storybook",
     "prepare": "npm run build",
     "release:check": "npm test && npm run build && npm run size:check:package && npm run integration:test && npm run integration:check && npm pack --dry-run --ignore-scripts",

@@ -1,7 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:6012";
-const storybookCommand = "npm --prefix examples/basic-storybook run storybook -- --ci --host 127.0.0.1";
+// `npm run consumer:pack` prepares a consumer that uses the packed tarball. Point here to test that one.
+const consumerDirectory = process.env.SANDBOX_CONSUMER_DIR;
+const storybookCommand = `npm --prefix "${consumerDirectory ?? "examples/basic-storybook"}" run storybook -- --ci --host 127.0.0.1`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -45,7 +47,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: process.env.CI ? storybookCommand : `npm run build && ${storybookCommand}`,
+    command: process.env.CI || consumerDirectory ? storybookCommand : `npm run build && ${storybookCommand}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

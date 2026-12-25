@@ -1,5 +1,8 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import packageJson from "./package.json" with { type: "json" };
+
+const externalPackages = Object.keys({ ...packageJson.dependencies, ...packageJson.peerDependencies });
 
 export default defineConfig({
   plugins: [react()],
@@ -16,13 +19,9 @@ export default defineConfig({
       formats: ["es"],
     },
     rollupOptions: {
-      external: [
-        "react",
-        "react-dom",
-        "react/jsx-runtime",
-        "storybook/preview-api",
-        "storybook-live-code",
-      ],
+      // Declared dependencies stay imports. A consumer then installs one copy of
+      // each, gets their fixes without a release here, and keeps their licenses.
+      external: (id) => externalPackages.some((name) => id === name || id.startsWith(`${name}/`)),
       output: {
         assetFileNames: "styles.css",
       },
