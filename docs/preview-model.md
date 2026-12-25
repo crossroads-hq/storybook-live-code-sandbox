@@ -89,11 +89,10 @@ Two mechanisms operate at different times.
 
 `validateJsx` is a static check that runs against the draft before evaluation.
 It parses the source and reports whether the parse tree contains errors. It is a
-structural check only: it catches unbalanced angle brackets and a `function`
-declaration, and it returns a single fixed message, `JSX appears incomplete:
-angle brackets are unbalanced.` That message is accurate for the common case and
-misleading for the others, so treat it as "this draft does not parse" rather
-than as a description of the fault.
+structural check only: it catches an unclosed tag and a `function` declaration,
+and it returns a single fixed message, `This is not valid JSX. Check for an
+unclosed tag, brace, or quote. Imports and statements cannot run here.` It says
+that the draft does not parse, not which of those faults it has.
 
 Everything else surfaces at evaluation. Unknown names raise
 `ReferenceError: <name> is not defined`, and an expression that throws reports

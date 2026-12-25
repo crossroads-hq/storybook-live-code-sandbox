@@ -85,9 +85,9 @@ describe("preview model: what fails", () => {
 
 describe("preview model: static diagnostics", () => {
   it("flags a draft that does not parse", () => {
-    expect(validateJsx("<Button>")).toBe("JSX appears incomplete: angle brackets are unbalanced.");
+    expect(validateJsx("<Button>")).toBe("This is not valid JSX. Check for an unclosed tag, brace, or quote. Imports and statements cannot run here.");
     expect(validateJsx("function F(){return <Button/>}\n<F/>"))
-      .toBe("JSX appears incomplete: angle brackets are unbalanced.");
+      .toBe("This is not valid JSX. Check for an unclosed tag, brace, or quote. Imports and statements cannot run here.");
   });
 
   it("passes drafts that parse but cannot evaluate", () => {

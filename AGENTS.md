@@ -55,8 +55,8 @@ inside the Storybook preview boundary.
   examples, and prop suggestions. It is not a runtime import mechanism. Selectable entries cross a
   fail-closed validation boundary; entries that are unavailable or not `sandboxVisible` must never
   be selectable.
-- `editorState.ts` holds the pure logic: safe top-level JSX insertion via the Lezer parser,
-  checkpoints, prop-assignment synthesis, versioned storage parsing, and the guarded
+- `jsxTags.ts` reads opening tags from the Lezer syntax tree. `editorState.ts` holds the rest of the
+  pure logic: safe top-level JSX insertion, checkpoints, prop-assignment synthesis, versioned storage parsing, and the guarded
   `readSandboxStorage` and `writeSandboxStorage` helpers. Storage is at version 3 and migrates
   versions 1 and 2 on read.
 - Draft edits execute only after the explicit Run action. The preview renders `lastSuccessfulCode`,
@@ -72,14 +72,9 @@ inside the Storybook preview boundary.
 
 ## What is open
 
-`docs/PRODUCTION_READINESS.md` is the authority on status; read it rather than relying on a summary
-here. As of 2026-08-22 no P0 implementation work is open. The asynchronous `./storage` API is
-versioned as `0.2.0` with `docs/COMPATIBILITY.md` and `docs/migration-0.2.0.md`, and the version is
-prepared but **not published**: publication is a separate, explicitly approved step.
-
-What remains is human acceptance rather than implementation: browser zoom, assistive technology,
-and real-device passes, plus the decision recorded in `docs/ALPHA_READINESS.md` about whether the
-API and storage contract are stable enough to document as alpha.
+`docs/PRODUCTION_READINESS.md` is the authority on status and the only roadmap; read it rather than
+relying on a summary here. `0.2.0` is prepared but **not published**: publication is a separate,
+explicitly approved step.
 
 Investigate and propose before implementing. Source edits, dependency changes, publishing,
 releases, and external mutations require explicit authorization.

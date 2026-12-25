@@ -28,7 +28,7 @@ Open the `Tools/Live Sandbox` story, insert components from the sidebar, paste J
 
 For governed, read-only discovery by the Crossroads Agent System, see the [integration contract](./docs/CROSSROADS_AGENT_INTEGRATION.md).
 
-![Basic Storybook example sandbox](https://raw.githubusercontent.com/tsviser/storybook-live-code-sandbox/main/examples/images/Sandbox_sampleApp-Screenshot.jpeg)
+![Basic Storybook example sandbox](https://raw.githubusercontent.com/crossroads-hq/storybook-live-code-sandbox/main/examples/images/Sandbox_sampleApp-Screenshot.jpeg)
 
 ## Dedicated Sandbox Story
 
@@ -129,7 +129,7 @@ category identities, and prop metadata used to generate source.
 - `scope`: names available to `react-live` while evaluating compositions.
 - `registry`: visual components, insertion examples, availability, and prop metadata.
 - `storageKey`: namespace for persisted state and synchronization events.
-- `initialCode`: optional initial content; the default is empty.
+- `initialCode`: optional initial content; the default is empty. It runs when a workspace first opens, so pass only code you trust.
 - `checkpointInterval`: component/prop insertions per automatic checkpoint. Default `5`; `0` disables interval checkpoints.
 - `historyLimit`: retained checkpoints. Default `8`; constrained to `1-50`.
 - `channel`: optional Storybook-compatible channel for cross-frame synchronization.
@@ -190,8 +190,9 @@ import { defaultLiveCodeSandboxArtifact } from "storybook-live-code-sandbox/arti
 
 The fallback dialogs trap focus, close with Escape, and return focus to the
 control that opened them. Fallback tabs use roving focus with arrow, Home, and
-End keys and expose their associated panels. Component search offers the
-registered component names as native suggestions. The package styles use
+End keys and expose their associated panels. Component search
+filters the list and never inserts by itself; choose a component to insert it.
+Tab indents in the editor, and Escape then Tab leaves it. The package styles use
 logical layout properties and provide system dark-mode and forced-color
 defaults; adapters remain responsible for equivalent behavior in replacement
 controls.

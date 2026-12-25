@@ -20,6 +20,13 @@ Pin accordingly. A caret range such as `^0.2.0` does **not** allow `0.3.0`, whic
 is the behaviour this policy relies on. A tilde range or an exact version pins
 harder if you prefer.
 
+An export marked `@deprecated` keeps working for the rest of its minor and may be
+removed in the next one. In `0.2.0` these root exports are deprecated:
+`addStoryToSandboxStorage` (use the one from `./storage`), `createDefaultStorage`,
+`safeParseStorage`, `insertSnippet`, `insertSnippetSafely`,
+`getSafeTopLevelInsertionOffset`, `addRequiredPropsToSnippet`, and `validateJsx`.
+They expose internals that a workspace does not need.
+
 ## The public surface
 
 Compatibility applies to the documented entry points and the types they export:
@@ -46,7 +53,11 @@ Persisted state is versioned independently of the package. Storage is at
 version 3 and migrates versions 1 and 2 on read, so upgrading the package does
 not discard a saved workspace. A future storage version will continue to migrate
 forward rather than reset. Migration is one-way: an older package cannot read a
-newer payload, and downgrading may reset the workspace to its default.
+newer payload. From `0.2.0`, a workspace that cannot read its saved data leaves
+that data unchanged, says so, and saves nothing until the person chooses Reset.
+
+The payload of the synchronization events is opaque. Only its delivery is part of
+the contract, not its shape.
 
 ## After 1.0
 

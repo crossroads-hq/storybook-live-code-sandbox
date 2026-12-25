@@ -6,7 +6,6 @@ import {
   createPropAssignment,
   getStringLiteralOptions,
   addRequiredPropsToSnippet,
-  getOpeningTagPropNames,
   getPreviewCode,
   getPropInsertionOffset,
   getSafeTopLevelInsertionOffset,
@@ -142,6 +141,39 @@ describe("storage", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  it("refuses a transfer into saved data it cannot read and leaves that data alone", () => {
+    const newer = JSON.stringify({ version: 4, code: "<Future />" });
+    window.localStorage.setItem("newer", newer);
+
+    expect(() => addStoryToSandboxStorage({ storageKey: "newer", code: "<Button />", storyName: "Story" }))
+      .toThrow("Saved sandbox data cannot be read.");
+    expect(window.localStorage.getItem("newer")).toBe(newer);
+  });
+
+  it("normalizes Windows line endings from every source of code", () => {
+    const code = "<Card>\r\n  <A />\r\n</Card>";
+    const normalized = "<Card>\n  <A />\n</Card>";
+    expect(createDefaultStorage(code)).toMatchObject({ code: normalized, cursor: normalized.length });
+    expect(parseSandboxStoragePayload({
+      version: 3,
+      code,
+      cursor: code.length,
+      lastSuccessfulCode: code,
+      checkpoints: [{ id: "a", label: "A", code, cursor: code.length, createdAt: 1 }],
+    })).toMatchObject({
+      code: normalized,
+      cursor: normalized.length,
+      lastSuccessfulCode: normalized,
+      checkpoints: [{ code: normalized, cursor: normalized.length }],
+    });
+    expect(addStoryToSandboxStorage({ storageKey: "crlf", code, storyName: "Windows" }))
+      .toMatchObject({ code: normalized, cursor: normalized.length });
+  });
+
+  it("does not treat a draft as executed when no run was recorded", () => {
+    expect(parseSandboxStoragePayload({ version: 3, code: "<Draft />" })?.lastSuccessfulCode).toBe("");
+  });
+
   it("rejects missing Storybook source without changing the workspace", () => {
     const storageKey = "missing-source";
     const original = createDefaultStorage("<Before />");
@@ -227,9 +259,23 @@ describe("prop suggestions", () => {
     ])).toBe('<Button label="Save" aria-label="Save changes">Continue</Button>');
   });
 
-  it("finds props already present before the insertion cursor", () => {
-    const code = '<Button color="primary" disabled>Save</Button>';
-    expect(getOpeningTagPropNames(code, code.indexOf(">"))).toEqual(["color", "disabled"]);
+  it("does not mistake an arrow function for the end of the tag", () => {
+    const code = "<Button onClick={() => {}}>Save</Button>";
+    expect(getPropInsertionOffset(code)).toBe(code.indexOf(">Save"));
+    expect(addRequiredPropsToSnippet(code, [
+      { name: "onClick", required: true, type: "() => void" },
+      { name: "disabled", required: true, type: "boolean" },
+    ])).toBe("<Button onClick={() => {}} disabled>Save</Button>");
+  });
+
+  it("writes string defaults as valid JSX", () => {
+    const assign = (defaultValue: string) => createPropAssignment({ name: "v", type: "string", defaultValue });
+    expect(assign('"primary"')).toBe(' v="primary"');
+    expect(assign("'primary'")).toBe(' v="primary"');
+    expect(assign('Say "hi"')).toBe(' v={"Say \\"hi\\""}');
+    for (const value of ['"primary"', 'Say "hi"', "back\\slash", "two\nlines"]) {
+      expect(validateJsx(`<A${assign(value)} />`)).toBeNull();
+    }
   });
 });
 
@@ -241,7 +287,7 @@ describe("preview source", () => {
 
   it("does not warn for empty JSX", () => {
     expect(validateJsx("")).toBeNull();
-    expect(validateJsx("<Button")).toMatch("unbalanced");
+    expect(validateJsx("<Button")).toMatch("not valid JSX");
   });
 
   it("does not treat JavaScript arrow functions as unbalanced JSX", () => {

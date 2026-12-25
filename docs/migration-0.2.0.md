@@ -1,10 +1,23 @@
 # Migrating to 0.2.0
 
-One breaking change: `addStoryToSandboxStorage` from the `storybook-live-code-sandbox/storage`
-subpath is asynchronous. Nothing else in the public surface changed, and persisted workspaces are
-unaffected — storage is still at version 3 and still migrates versions 1 and 2 on read.
+One change needs new code: `addStoryToSandboxStorage` from the `storybook-live-code-sandbox/storage`
+subpath is asynchronous. If you do not import that subpath, upgrading needs no code change.
+Persisted workspaces are unaffected: storage is still at version 3 and still migrates versions 1
+and 2 on read.
 
-If you do not import the `./storage` subpath, upgrading needs no code change.
+Some behavior also changed:
+
+- Saved data that this version cannot read is kept, and nothing is saved until the person chooses
+  Reset. `0.1.x` replaced it with an empty workspace.
+- A saved payload without `lastSuccessfulCode` opens with an empty preview instead of running its
+  draft.
+- Windows line endings in source become `\n`.
+- The default search field filters and no longer inserts when the typed text matches a name.
+  Adapters still receive `options` and `onOptionSelect`.
+- The Run button is no longer disabled while a run is in progress, so it keeps keyboard focus.
+- Checkpoint button names include the time.
+- Several root helpers are deprecated. See the
+  [compatibility policy](./COMPATIBILITY.md).
 
 ## Why
 
@@ -71,12 +84,13 @@ longer see it:
 
 ## Rejection reasons
 
-The rejection carries the same messages the synchronous version threw:
+The rejection carries the messages the synchronous version threw, and one new one:
 
 | Message | Cause |
 | --- | --- |
 | `Story source is unavailable.` | Empty or whitespace-only source, or no `window`. |
 | `Sandbox storage is unavailable.` | The browser refused access to the store. |
+| `Saved sandbox data cannot be read.` | The saved workspace is damaged or from a newer version. It is left unchanged. |
 | `Sandbox storage quota was exceeded.` | The write exceeded the available quota. |
 | `No safe top-level insertion point is available.` | The saved cursor is not at a position where a top-level insertion is safe. |
 
@@ -84,8 +98,8 @@ The workspace is left unchanged in every rejection case, and nothing is announce
 
 ## What did not change
 
-The synchronous export from the package root is unchanged and stays correct inside the workspace,
-which already loads the editor. Only the `./storage` subpath is asynchronous.
+The synchronous export from the package root still works. It is deprecated, because one name with
+two behaviors is easy to import by mistake.
 
 Version pinning is worth a look while you are here. Under this package's
 [compatibility policy](./COMPATIBILITY.md) a breaking change moves the minor position before 1.0,

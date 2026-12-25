@@ -4,7 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { LiveContext, LiveError, LivePreview, LiveProvider } from "react-live";
 import * as React from "react";
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { LiveCodeEditor, type EditorChangeKind } from "./LiveCodeEditor";
+import { LiveCodeEditor, applyRemoteCode, type EditorChangeKind } from "./LiveCodeEditor";
 import { SandboxRegistry, type RegistryTab } from "./SandboxRegistry";
 import {
   DEFAULT_CHECKPOINT_INTERVAL,
@@ -14,7 +14,7 @@ import {
   addCheckpoint,
   createDefaultStorage,
   createPropAssignment,
-  getOpeningTagPropNames,
+  getLiveCodeSandboxFlushEvent,
   getPreviewCode,
   getPropInsertionOffset,
   insertSnippet,
@@ -26,12 +26,14 @@ import {
   validateJsx,
   writeSandboxStorage,
 } from "./editorState";
+import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags";
 import type {
   LiveCodeCheckpoint,
   LiveCodeRegistryItem,
   LiveCodeRegistryProp,
   LiveCodeSandboxProviderProps,
   LiveCodeSandboxStorage,
+  LiveCodeScope,
 } from "./types";
 import { getLiveCodeSandboxSyncEvent } from "./events";
 import { validateLiveCodeRegistry } from "./registryValidation";
@@ -40,6 +42,8 @@ import "./styles.css";
 
 type Notice = {
   actionLabel?: string;
+  /** True for a failed Run, which stops applying once the draft changes. */
+  aboutDraft?: boolean;
   message: string;
   onAction?: () => void;
   tone: "status" | "warning";
@@ -52,6 +56,29 @@ type PendingRun = {
 };
 
 const PERSISTENCE_DELAY_MS = 150;
+const UNREADABLE_STORAGE_MESSAGE =
+  "Saved sandbox data could not be read and was left unchanged. New edits are not saved. Choose Reset to replace it.";
+const UNAVAILABLE_STORAGE_MESSAGE = "Sandbox storage is unavailable; changes will not persist.";
+
+/** Keeps the previous scope while its members are the same, so an inline object does not remount the preview. */
+function useStableScope(scope: LiveCodeScope): LiveCodeScope {
+  const stableRef = useRef(scope);
+  const previous = stableRef.current;
+  const keys = Object.keys(scope);
+  const unchanged = previous === scope || (
+    keys.length === Object.keys(previous).length &&
+    keys.every((key) => Object.prototype.hasOwnProperty.call(previous, key) && Object.is(previous[key], scope[key]))
+  );
+  if (!unchanged) stableRef.current = scope;
+  return stableRef.current;
+}
+
+/** Moves focus after a control removed itself, unless focus already went somewhere useful. */
+const recoverFocus = (getTarget: () => HTMLElement | null | undefined) => {
+  requestAnimationFrame(() => {
+    if (!document.activeElement || document.activeElement === document.body) getTarget()?.focus();
+  });
+};
 
 function RuntimeErrorReporter({ onError }: { onError: (message: string) => void }) {
   const { error } = useContext(LiveContext);
@@ -100,12 +127,12 @@ function RunResultReporter({
 }
 
 const formatCheckpointLabel = (checkpoint: LiveCodeCheckpoint) =>
-  `${checkpoint.label} · ${new Date(checkpoint.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  `${checkpoint.label} · ${new Date(checkpoint.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
 
 export function LiveCodeSandboxProvider({
   children,
   channel,
-  scope,
+  scope: providedScope,
   registry,
   storageKey,
   initialCode = DEFAULT_CODE,
@@ -120,6 +147,7 @@ export function LiveCodeSandboxProvider({
   ui,
   workspaceOrientation = "horizontal",
 }: LiveCodeSandboxProviderProps) {
+  const scope = useStableScope(providedScope);
   const registryIssues = useMemo(() => validateLiveCodeRegistry(registry, scope), [registry, scope]);
   const invalidRegistryIndexes = useMemo(
     () => new Set(registryIssues.map((issue) => issue.itemIndex)),
@@ -145,10 +173,10 @@ export function LiveCodeSandboxProvider({
   const [notice, setNotice] = useState<Notice | null>(() => {
     if (typeof window === "undefined") return null;
     if (initialStorageResult.outcome === "invalid") {
-      return { message: "Saved sandbox state was invalid and was not loaded.", tone: "warning" };
+      return { message: UNREADABLE_STORAGE_MESSAGE, tone: "warning" };
     }
     if (initialStorageResult.outcome === "unavailable") {
-      return { message: "Sandbox storage is unavailable; changes will not persist.", tone: "warning" };
+      return { message: UNAVAILABLE_STORAGE_MESSAGE, tone: "warning" };
     }
     return null;
   });
@@ -159,6 +187,7 @@ export function LiveCodeSandboxProvider({
   const [resetVersion, setResetVersion] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
   const surfaceRef = useRef<HTMLElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
   const stateRef = useRef(state);
@@ -168,9 +197,17 @@ export function LiveCodeSandboxProvider({
   const resetTriggerRef = useRef<HTMLButtonElement | null>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const typingCheckpointTimeoutRef = useRef<number | undefined>(undefined);
+  const runButtonRef = useRef<HTMLButtonElement | null>(null);
   const runIdRef = useRef(0);
+  // The state object that storage already holds. A tab saves only its own changes.
+  const savedStateRef = useRef<LiveCodeSandboxStorage | null>(
+    initialStorageResult.outcome === "loaded" ? initialStorageResult.state : null,
+  );
+  // Data this version cannot read is never overwritten without an explicit Reset.
+  const unreadableStorageRef = useRef(initialStorageResult.outcome === "invalid");
   const activeStorageKeyRef = useRef(storageKey);
   const workspaceTabsId = useId();
+  const editorHintId = useId();
   stateRef.current = state;
 
   useEffect(() => {
@@ -190,26 +227,37 @@ export function LiveCodeSandboxProvider({
     if (activeStorageKeyRef.current === storageKey) return;
     activeStorageKeyRef.current = storageKey;
     const result = readSandboxStorage(storageKey, initialCode, checkpointInterval, historyLimit);
+    savedStateRef.current = result.outcome === "loaded" ? result.state : null;
+    unreadableStorageRef.current = result.outcome === "invalid";
+    window.clearTimeout(typingCheckpointTimeoutRef.current);
     setPendingRun(null);
     setState(result.state);
-    setDraftInterval(result.state.checkpointInterval);
-    setDraftLimit(result.state.historyLimit);
     setResetVersion((value) => value + 1);
     setActiveCheckpointId(null);
     typingDirtyRef.current = false;
     pendingInsertionRef.current = false;
     if (result.outcome === "invalid") {
-      setNotice({ message: "Saved sandbox state was invalid and was not loaded.", tone: "warning" });
+      setNotice({ message: UNREADABLE_STORAGE_MESSAGE, tone: "warning" });
     } else if (result.outcome === "unavailable") {
-      setNotice({ message: "Sandbox storage is unavailable; changes will not persist.", tone: "warning" });
+      setNotice({ message: UNAVAILABLE_STORAGE_MESSAGE, tone: "warning" });
+    } else {
+      setNotice(null);
     }
   }, [checkpointInterval, historyLimit, initialCode, storageKey]);
+
+  const saveState = useCallback(() => {
+    const current = stateRef.current;
+    if (unreadableStorageRef.current || savedStateRef.current === current) return null;
+    const result = writeSandboxStorage(storageKey, current);
+    if (result.ok) savedStateRef.current = current;
+    return result;
+  }, [storageKey]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       if (activeStorageKeyRef.current !== storageKey) return;
-      const result = writeSandboxStorage(storageKey, state);
-      if (!result.ok) {
+      const result = saveState();
+      if (result && !result.ok) {
         setNotice({
           message: result.reason === "quota"
             ? "Sandbox storage is full; recent changes were not persisted."
@@ -219,61 +267,71 @@ export function LiveCodeSandboxProvider({
       }
     }, PERSISTENCE_DELAY_MS);
     return () => window.clearTimeout(timeout);
-  }, [state, storageKey]);
+  }, [saveState, state, storageKey]);
 
   useEffect(() => {
-    const flushLatestState = () => {
-      writeSandboxStorage(storageKey, stateRef.current);
-    };
-    window.addEventListener("pagehide", flushLatestState);
+    const flushEvent = getLiveCodeSandboxFlushEvent(storageKey);
+    window.addEventListener("pagehide", saveState);
+    window.addEventListener(flushEvent, saveState);
     return () => {
-      window.removeEventListener("pagehide", flushLatestState);
-      flushLatestState();
+      window.removeEventListener("pagehide", saveState);
+      window.removeEventListener(flushEvent, saveState);
+      saveState();
     };
-  }, [storageKey]);
+  }, [saveState, storageKey]);
 
   useEffect(() => {
-    const sync = (next: LiveCodeSandboxStorage) => {
-      setPendingRun(null);
+    const applyRemoteState = (remote: LiveCodeSandboxStorage, alreadySaved: boolean) => {
+      const view = editorViewRef.current;
+      const codeChanged = remote.code !== stateRef.current.code;
+      const next = view ? { ...remote, cursor: applyRemoteCode(view, remote.code, remote.cursor) } : remote;
+      if (alreadySaved) savedStateRef.current = next;
       setState(next);
-      setDraftInterval(next.checkpointInterval);
-      setDraftLimit(next.historyLimit);
-      setResetVersion((value) => value + 1);
+      if (!codeChanged) return;
       setActiveCheckpointId(null);
       typingDirtyRef.current = false;
       pendingInsertionRef.current = false;
     };
-    const syncPayload = (payload: unknown) => {
-      const next = parseSandboxStoragePayload(payload, checkpointInterval, historyLimit);
-      if (!next) {
-        setNotice({ message: "Ignored invalid synchronized sandbox state.", tone: "warning" });
-        return;
-      }
-      sync(next);
-    };
+    const parse = (payload: unknown) => parseSandboxStoragePayload(payload, checkpointInterval, historyLimit);
     const onStorage = (event: StorageEvent) => {
       if (event.key !== storageKey) return;
       if (event.newValue === null) {
-        sync(createDefaultStorage(initialCode, checkpointInterval, historyLimit));
+        const next = createDefaultStorage(initialCode, checkpointInterval, historyLimit);
+        unreadableStorageRef.current = false;
+        savedStateRef.current = next;
+        setPendingRun(null);
+        setState(next);
+        setResetVersion((value) => value + 1);
+        setActiveCheckpointId(null);
+        typingDirtyRef.current = false;
+        pendingInsertionRef.current = false;
         return;
       }
-      syncPayload(event.newValue);
+      const next = parse(event.newValue);
+      unreadableStorageRef.current = !next;
+      if (next) applyRemoteState(next, true);
+      else setNotice({ message: UNREADABLE_STORAGE_MESSAGE, tone: "warning" });
     };
-    const onCustom = (event: Event) => syncPayload((event as CustomEvent<unknown>).detail);
+    const onMessage = (payload: unknown) => {
+      const next = parse(payload);
+      if (next) applyRemoteState(next, false);
+      else setNotice({ message: "Ignored invalid synchronized sandbox state.", tone: "warning" });
+    };
+    const onCustom = (event: Event) => onMessage((event as CustomEvent<unknown>).detail);
     window.addEventListener("storage", onStorage);
     window.addEventListener(`live-code-sandbox:${storageKey}`, onCustom);
     const channelEvent = getLiveCodeSandboxSyncEvent(storageKey);
-    const onChannel = (payload: unknown) => syncPayload(payload);
-    channel?.on?.(channelEvent, onChannel);
+    channel?.on?.(channelEvent, onMessage);
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(`live-code-sandbox:${storageKey}`, onCustom);
-      channel?.off?.(channelEvent, onChannel);
+      channel?.off?.(channelEvent, onMessage);
     };
   }, [channel, checkpointInterval, historyLimit, initialCode, storageKey]);
 
   useEffect(() => {
-    if (!notice || notice.tone === "warning") return;
+    // Notices with an action wait for the person, who may need time to reach it.
+    if (!notice || notice.tone === "warning" || notice.onAction) return;
     const timeout = window.setTimeout(() => setNotice(null), 6000);
     return () => window.clearTimeout(timeout);
   }, [notice]);
@@ -335,7 +393,14 @@ export function LiveCodeSandboxProvider({
 
   const diagnostics = validateJsx(state.code);
   const liveScope = useMemo(() => ({ React, ...scope }), [scope]);
-  const usedPropNames = useMemo(() => getOpeningTagPropNames(state.code, state.cursor), [state.code, state.cursor]);
+  const jsxTags = useMemo(() => getJsxTags(state.code), [state.code]);
+  const cursorTagName = getJsxTagAtCursor(jsxTags, state.cursor)?.name;
+  // Props follow the component under the cursor, which also keeps them available after a reload.
+  const propsItem = validatedRegistry.find((item) =>
+    item.name === cursorTagName && item.sandboxVisible !== false && !item.disabledReason) ?? selectedItem;
+  const usedPropNames = propsItem
+    ? findPropTarget(jsxTags, state.cursor, propsItem.name)?.attributeNames ?? []
+    : [];
 
   const setCodeState = useCallback((current: LiveCodeSandboxStorage, code: string, cursor: number) => ({
     ...current,
@@ -349,19 +414,21 @@ export function LiveCodeSandboxProvider({
       return;
     }
     setActiveCheckpointId(null);
+    setNotice((current) => current?.aboutDraft ? null : current);
     if (changeKind === "typing") typingDirtyRef.current = true;
+    if (changeKind === "paste") typingDirtyRef.current = false;
+    const isInsertion = changeKind === "programmatic" && pendingInsertionRef.current;
+    if (isInsertion) pendingInsertionRef.current = false;
     setState((current) => {
       const next = setCodeState(current, code, cursor);
       if (changeKind === "paste") {
-        typingDirtyRef.current = false;
         return {
           ...next,
           insertionActionCount: 0,
           checkpoints: addCheckpoint(current.checkpoints, { label: "Pasted", code, cursor }, current.historyLimit),
         };
       }
-      if (changeKind === "programmatic" && pendingInsertionRef.current) {
-        pendingInsertionRef.current = false;
+      if (isInsertion) {
         const count = current.insertionActionCount + 1;
         const reached = current.checkpointInterval > 0 && count >= current.checkpointInterval;
         return {
@@ -388,22 +455,24 @@ export function LiveCodeSandboxProvider({
     }, 0);
   }, []);
 
-  const insertText = useCallback((text: string, cursorOffset = text.length) => {
+  const focusEditor = useCallback(() => {
+    // The narrow layout shows one pane at a time, so the editor may only appear with the next render.
+    setActiveWorkspaceTab("code");
+    requestAnimationFrame(() => editorViewRef.current?.focus());
+  }, []);
+
+  const insertText = useCallback((text: string, offset: number) => {
     const current = stateRef.current;
     const view = editorViewRef.current;
-    const selection = view?.state.selection.main;
-    const from = selection?.from ?? current.cursor;
-    const to = selection?.to ?? current.cursor;
-    const inserted = insertSnippet(current.code, text, { from, to });
-    const cursor = Math.min(from, to) + cursorOffset;
+    const inserted = insertSnippet(current.code, text, { from: offset });
     pendingInsertionRef.current = true;
     if (view) {
-      view.dispatch({ changes: { from, to, insert: text }, selection: EditorSelection.cursor(cursor), annotations: isolateHistory.of("full") });
-      view.focus();
+      view.dispatch({ changes: { from: offset, insert: text }, selection: EditorSelection.cursor(inserted.cursor), annotations: isolateHistory.of("full") });
+      focusEditor();
     } else {
-      updateCode(inserted.code, cursor, "programmatic");
+      updateCode(inserted.code, inserted.cursor, "programmatic");
     }
-  }, [updateCode]);
+  }, [focusEditor, updateCode]);
 
   const insertRegistryExample = useCallback((item: LiveCodeRegistryItem) => {
     if (item.disabledReason) {
@@ -437,18 +506,29 @@ export function LiveCodeSandboxProvider({
         selection: EditorSelection.cursor(insertion.cursor),
         annotations: isolateHistory.of("full"),
       });
-      view.focus();
+      focusEditor();
     } else {
       updateCode(insertion.code, insertion.cursor, "programmatic");
     }
-  }, [updateCode]);
+  }, [focusEditor, updateCode]);
 
   const insertProp = useCallback((prop: LiveCodeRegistryProp) => {
     const assignment = createPropAssignment(prop);
-    if (assignment) insertText(assignment);
-  }, [insertText]);
+    if (!assignment || !propsItem) return;
+    const current = stateRef.current;
+    const target = findPropTarget(getJsxTags(current.code), current.cursor, propsItem.name);
+    if (!target) {
+      setNotice({
+        message: `${prop.name} was not added because the code has no complete ${propsItem.name} tag.`,
+        tone: "warning",
+      });
+      return;
+    }
+    insertText(assignment, target.insertionOffset);
+  }, [insertText, propsItem]);
 
   const confirmReset = useCallback(() => {
+    unreadableStorageRef.current = false;
     setPendingRun(null);
     setState((current) => createDefaultStorage(initialCode, current.checkpointInterval, current.historyLimit));
     typingDirtyRef.current = false;
@@ -468,21 +548,35 @@ export function LiveCodeSandboxProvider({
 
   const requestReset = useCallback(() => {
     const current = stateRef.current;
-    if (current.code || current.checkpoints.length || canUndo) setResetOpen(true);
+    if (current.code || current.checkpoints.length || canUndo || unreadableStorageRef.current) setResetOpen(true);
     else confirmReset();
   }, [canUndo, confirmReset]);
 
   const restoreCheckpoint = useCallback((checkpoint: LiveCodeCheckpoint) => {
     setState((current) => ({ ...setCodeState(current, checkpoint.code, checkpoint.cursor), insertionActionCount: 0 }));
     setActiveCheckpointId(checkpoint.id);
-    setNotice({ message: `Restored ${checkpoint.label}.`, tone: "status" });
-    requestAnimationFrame(() => editorViewRef.current?.focus());
-  }, [setCodeState]);
+    setNotice({ message: `Restored ${checkpoint.label}. Press Run to update the preview.`, tone: "status" });
+    focusEditor();
+  }, [focusEditor, setCodeState]);
+
+  const focusCheckpoint = useCallback((index: number) => {
+    recoverFocus(() => {
+      const chips = checkpointListRef.current?.children;
+      const chip = chips?.[Math.min(index, chips.length - 1)];
+      return chip?.querySelector<HTMLElement>("button") ?? resetTriggerRef.current;
+    });
+  }, []);
+
+  const dismissNotice = useCallback(() => {
+    setNotice(null);
+    recoverFocus(() => runButtonRef.current);
+  }, []);
 
   const deleteCheckpoint = useCallback((checkpoint: LiveCodeCheckpoint) => {
     const index = stateRef.current.checkpoints.findIndex((item) => item.id === checkpoint.id);
     setState((current) => ({ ...current, checkpoints: current.checkpoints.filter((item) => item.id !== checkpoint.id) }));
     if (activeCheckpointId === checkpoint.id) setActiveCheckpointId(null);
+    focusCheckpoint(index);
     setNotice({
       actionLabel: "Undo",
       message: "Checkpoint deleted.",
@@ -494,9 +588,10 @@ export function LiveCodeSandboxProvider({
           return { ...current, checkpoints: checkpoints.slice(-current.historyLimit) };
         });
         setNotice(null);
+        focusCheckpoint(index);
       },
     });
-  }, [activeCheckpointId]);
+  }, [activeCheckpointId, focusCheckpoint]);
 
   const saveSettings = useCallback(() => {
     const interval = normalizeCheckpointInterval(draftInterval);
@@ -526,10 +621,12 @@ export function LiveCodeSandboxProvider({
     const current = stateRef.current;
     const diagnostic = validateJsx(current.code);
     if (diagnostic) {
-      setNotice({ message: `Preview was not run: ${diagnostic}`, tone: "warning" });
+      setNotice({ aboutDraft: true, message: `Preview was not run: ${diagnostic}`, tone: "warning" });
       return;
     }
     setNotice(null);
+    // A new preview starts without the previous one's error, so a run is judged only by its own result.
+    setPreviewVersion((version) => version + 1);
     setPendingRun({
       code: current.code,
       id: ++runIdRef.current,
@@ -540,12 +637,13 @@ export function LiveCodeSandboxProvider({
   const completeRun = useCallback((run: PendingRun) => {
     setState((current) => ({ ...current, lastSuccessfulCode: run.code }));
     setPendingRun((current) => current?.id === run.id ? null : current);
-    setNotice({ message: "Preview updated.", tone: "status" });
+    setNotice({ message: run.code.trim() ? "Preview updated." : "Preview cleared.", tone: "status" });
+    setActiveWorkspaceTab("preview");
   }, []);
 
   const failRun = useCallback((run: PendingRun, message: string) => {
     setPendingRun((current) => current?.id === run.id ? null : current);
-    setNotice({ message: `Preview was not updated: ${message}`, tone: "warning" });
+    setNotice({ aboutDraft: true, message: `Preview was not updated: ${message}`, tone: "warning" });
   }, []);
 
   const copy = useCallback(async () => {
@@ -599,7 +697,7 @@ export function LiveCodeSandboxProvider({
           <strong>Live Sandbox</strong>
           <div className="sb-live-code-sandbox__actions">
             {managed ? <SandboxButton ariaLabel={registryOpen ? "Close components" : "Open components"} className="sb-live-code-sandbox__registryToggle" icon="components" onClick={() => setRegistryOpen((open) => !open)} ui={ui}>Components</SandboxButton> : null}
-            <SandboxButton ariaLabel="Run code" disabled={Boolean(pendingRun)} onClick={runCode} ui={ui}>{pendingRun ? "Running…" : "Run"}</SandboxButton>
+            <SandboxButton ariaLabel="Run code" buttonRef={runButtonRef} onClick={runCode} ui={ui}>{pendingRun ? "Running…" : "Run"}</SandboxButton>
             <SandboxButton ariaLabel="Undo" disabled={!canUndo} icon="undo" onClick={undoEditor} ui={ui}>Undo</SandboxButton>
             <SandboxButton ariaLabel="Copy code" icon="copy" onClick={copy} ui={ui}>Copy</SandboxButton>
             {managed && !hideWorkspaceOrientationAction && onWorkspaceOrientationChange ? <SandboxButton ariaLabel={`Use ${workspaceOrientation === "horizontal" ? "vertical" : "horizontal"} Code and Canvas layout`} icon={workspaceOrientation === "horizontal" ? "layout-vertical" : "layout-horizontal"} onClick={() => onWorkspaceOrientationChange(workspaceOrientation === "horizontal" ? "vertical" : "horizontal")} ui={ui}>Layout</SandboxButton> : null}
@@ -618,9 +716,9 @@ export function LiveCodeSandboxProvider({
           <div ref={checkpointListRef}>
             {state.checkpoints.map((checkpoint) => (
               <SandboxChip
-                ariaLabel={`Restore ${checkpoint.label}`}
+                ariaLabel={`Restore ${formatCheckpointLabel(checkpoint)}`}
                 className="sb-live-code-sandbox__historyChip"
-                deleteLabel={`Delete ${checkpoint.label} checkpoint`}
+                deleteLabel={`Delete ${formatCheckpointLabel(checkpoint)} checkpoint`}
                 key={checkpoint.id}
                 label={formatCheckpointLabel(checkpoint)}
                 onClick={() => restoreCheckpoint(checkpoint)}
@@ -664,13 +762,14 @@ export function LiveCodeSandboxProvider({
             pinned={registryPinned}
             onTabChange={setActiveRegistryTab}
             registry={validatedRegistry}
-            selectedItem={selectedItem}
+            selectedItem={propsItem}
             workspacePanelId={`${workspaceTabsId}-components-panel`}
             ui={ui}
             usedPropNames={usedPropNames}
           />,
             editor: <div aria-label="Composition code" className="sb-live-code-sandbox__editorPane" id={`${workspaceTabsId}-code-panel`} role="tabpanel">
             <LiveCodeEditor
+              describedBy={editorHintId}
               cursor={state.cursor}
               onBlur={finishTyping}
               onChange={updateCode}
@@ -689,11 +788,12 @@ export function LiveCodeSandboxProvider({
                 <small>Place the cursor where you want the next component to appear.</small>
               </button>
             ) : null}
+            <p className="sb-live-code-sandbox__editorHint" id={editorHintId}>Press Escape, then Tab, to leave the editor.</p>
           </div>,
             preview: <div aria-label="Composition preview" className="sb-live-code-sandbox__preview" id={`${workspaceTabsId}-preview-panel`} onClick={() => {
               if (managed && !state.code.trim()) setRegistryOpen(true);
             }} role="tabpanel">
-            <LiveProvider code={pendingRun?.previewCode ?? getPreviewCode(state.lastSuccessfulCode)} scope={liveScope} noInline={false}>
+            <LiveProvider key={previewVersion} code={pendingRun?.previewCode ?? getPreviewCode(state.lastSuccessfulCode)} scope={liveScope} noInline={false}>
               <RuntimeErrorReporter onError={(message) => {
                 if (!pendingRun) setNotice({ message: `Preview could not render: ${message}`, tone: "warning" });
               }} />
@@ -701,11 +801,19 @@ export function LiveCodeSandboxProvider({
               <LivePreview />
               <LiveError role="alert" />
             </LiveProvider>
+            {!pendingRun && !state.lastSuccessfulCode.trim() ? (
+              <p className="sb-live-code-sandbox__empty">
+                {state.code.trim() ? "Press Run to preview the draft." : "The preview appears here after you press Run."}
+              </p>
+            ) : null}
             {diagnostics ? <p aria-live="polite" className="sb-live-code-sandbox__diagnostic" role="status">{diagnostics}</p> : null}
           </div>
           })}
         </div>
-        {notice ? <SandboxNotification {...notice} onDismiss={() => setNotice(null)} ui={ui} /> : null}
+        <div className="sb-live-code-sandbox__notices" role={ui?.renderNotification ? undefined : "status"}>
+          {notice?.tone === "status" ? <SandboxNotification actionLabel={notice.actionLabel} message={notice.message} onAction={notice.onAction} onDismiss={dismissNotice} tone="status" ui={ui} /> : null}
+        </div>
+        {notice?.tone === "warning" ? <SandboxNotification actionLabel={notice.actionLabel} message={notice.message} onAction={notice.onAction} onDismiss={dismissNotice} tone="warning" ui={ui} /> : null}
         <SandboxDialog
           cancelLabel="Cancel"
           confirmLabel="Reset"

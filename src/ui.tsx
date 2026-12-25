@@ -31,32 +31,20 @@ export function SandboxChip({ ui, ...props }: SandboxChipProps & { ui?: LiveCode
 }
 
 export function SandboxField({ ui, ...props }: SandboxFieldProps & { ui?: LiveCodeSandboxUIAdapter }) {
-  const optionListId = useId();
   if (ui?.renderField) return ui.renderField(props);
-  const options = props.type === "search" ? props.options : undefined;
+  // The component list below the search field filters as the person types. Options are
+  // for adapters: a plain input cannot tell choosing a suggestion from typing its name.
   return (
-    <>
-      <input
-        aria-label={props.ariaLabel}
-        className={props.className}
-        list={options?.length ? optionListId : undefined}
-        max={props.max}
-        min={props.min}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          props.onChange(value);
-          if (options?.some((option) => option.value === value)) props.onOptionSelect?.(value);
-        }}
-        placeholder={props.placeholder}
-        type={props.type}
-        value={props.value}
-      />
-      {options?.length ? (
-        <datalist id={optionListId}>
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </datalist>
-      ) : null}
-    </>
+    <input
+      aria-label={props.ariaLabel}
+      className={props.className}
+      max={props.max}
+      min={props.min}
+      onChange={(event) => props.onChange(event.currentTarget.value)}
+      placeholder={props.placeholder}
+      type={props.type}
+      value={props.value}
+    />
   );
 }
 
@@ -188,7 +176,7 @@ export function SandboxDialog({ ui, ...props }: SandboxDialogProps & { ui?: Live
 export function SandboxNotification({ ui, ...props }: SandboxNotificationProps & { ui?: LiveCodeSandboxUIAdapter }) {
   if (ui?.renderNotification) return ui.renderNotification(props);
   return (
-    <div className={`sb-live-code-sandbox__toast sb-live-code-sandbox__toast--${props.tone}`} role={props.tone === "warning" ? "alert" : "status"}>
+    <div className={`sb-live-code-sandbox__toast sb-live-code-sandbox__toast--${props.tone}`} role={props.tone === "warning" ? "alert" : undefined}>
       <span>{props.message}</span>
       {props.actionLabel && props.onAction ? <button type="button" onClick={props.onAction}>{props.actionLabel}</button> : null}
       <button type="button" aria-label="Dismiss notification" onClick={props.onDismiss}>Close</button>
