@@ -8,7 +8,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@joshwooding/vite-plugin-react-docgen-typescript": "^0.7.0",
+    "@joshwooding/vite-plugin-react-docgen-typescript": "^0.9.1",
     "@storybook/addon-docs": "^11.1.0",
     "@storybook/react-vite": "^11.1.0",
     "@vitejs/plugin-react": "^6.3.0",
