@@ -62,6 +62,7 @@ export function validateManifest(manifest, { packageJson = readJson(path.join(ro
     if (agentSystem.registryEntry !== "live_code_sandbox") fail(errors, "agentSystem.registryEntry must be live_code_sandbox");
     if (agentSystem.agent !== "live-code-sandbox-specialist") fail(errors, "agentSystem.agent must be live-code-sandbox-specialist");
     if (agentSystem.skill !== "crossroads-live-code-sandbox") fail(errors, "agentSystem.skill must be crossroads-live-code-sandbox");
+    if (agentSystem.source !== "Crossroads Agent System") fail(errors, "agentSystem.source must be Crossroads Agent System");
   }
 
   const declared = manifest.publicExports;

@@ -9,7 +9,8 @@
   "agentSystem": {
     "registryEntry": "live_code_sandbox",
     "agent": "live-code-sandbox-specialist",
-    "skill": "crossroads-live-code-sandbox"
+    "skill": "crossroads-live-code-sandbox",
+    "source": "Crossroads Agent System"
   },
   "publicExports": [],
   "boundaries": {},
