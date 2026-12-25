@@ -42,10 +42,11 @@ problems (#75). #76 fixed them, with regression tests.
 
 CI installs the packed tarball into a separate Storybook, imports every entry
 point, checks the types, builds it, and runs the Chromium tests on Storybook 10.6
-with React 18 and on Storybook 11.1 with React 19. The same tarball was published
-with provenance (#31), then downloaded from npm and installed in both setups. The
-Chromium tests passed again on Storybook 11.1. The maintainer approved publishing
-it as an alpha (#30) before the human checks below.
+with React 18 and on Storybook 11.1 with React 19. The release run packed the
+tarball, tested it on Storybook 11.1, and published that file with provenance
+(#31). Downloaded from npm, it passed the same checks and Chromium tests in both
+setups. The maintainer approved publishing it as an alpha (#30) before the human
+checks below.
 
 ## Now: check it by hand
 
@@ -59,7 +60,7 @@ as `0.2.x` patches. A later change to runtime code repeats the checks it affects
    publishing that version.
 2. A GitHub release with a new `v*` tag on that commit starts `publish.yml`. The
    npm package must list this repository and `publish.yml` as a trusted
-   publisher. npm reports a mismatch only as `E404` on upload; correct the
+   publisher. npm can report a mismatch as `E404` on upload; correct the
    setting and re-run the failed job. Never move the tag.
 3. A clean project installs the version from npm, and the browser tests pass.
 
