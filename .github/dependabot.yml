@@ -1,8 +1,6 @@
-# Phase 02 of the fleet CI roadmap. Grouped monthly: the package is in light
-# maintenance (security and Storybook updates only), so one reviewable PR per
-# ecosystem a month is enough. Versions stay exact and pinned -- unlike the
-# semver-range `npm update` pattern this fleet has retired. Security updates
-# are not on this schedule; Dependabot raises them when an advisory lands.
+# Phase 02 of the fleet CI roadmap. Grouped monthly, so each ecosystem gets one
+# reviewable PR a month. The lockfiles hold exact versions. Security updates are
+# not on this schedule; Dependabot raises them when an advisory lands.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -30,6 +28,11 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # react-docgen-typescript needs the TypeScript 5 compiler API, which
+      # TypeScript 7 no longer ships. Lift this when the plugin supports 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

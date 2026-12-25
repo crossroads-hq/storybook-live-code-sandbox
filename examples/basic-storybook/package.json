@@ -11,14 +11,14 @@
     "@joshwooding/vite-plugin-react-docgen-typescript": "^0.7.0",
     "@storybook/addon-docs": "^11.1.0",
     "@storybook/react-vite": "^11.1.0",
-    "@vitejs/plugin-react": "^6.0.5",
-    "react": "^19.2.8",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
     "react-docgen-typescript": "^2.2.2",
-    "react-dom": "^19.2.8",
+    "react-dom": "^19.3.1",
     "storybook": "^11.1.0",
     "storybook-live-code-sandbox": "file:../..",
     "typescript": "^5.9.0",
-    "vite": "^8.3.4"
+    "vite": "^8.4.4"
   },
   "devDependencies": {},
   "overrides": {
