@@ -69,8 +69,8 @@ production-readiness claim.
   static check reports only that a draft does not parse. Twenty-two tests in
   `src/previewModel.test.tsx` hold the document to the measured behavior.
 
-- Supported versions are now explicit: Storybook 10.x, React/React DOM 18-19,
-  Node 20.19+/22.12+, npm 10-11, and the committed Playwright engines. CI adds
+- Supported versions are now explicit: Storybook 10.x-11.x, React/React DOM 18-19,
+  Node 20.19+/22.12+ (22.12+ for Storybook 11), npm 10-11, and the committed Playwright engines. CI adds
   lower-line Node/React consumer builds while retaining one full browser run.
 - Root and example lockfiles are authoritative and checked after the
   platform-safe install; floating `latest` development ranges were removed.

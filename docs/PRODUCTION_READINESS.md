@@ -150,7 +150,8 @@ Complete these items before the production release candidate:
 5. **Complete:** README visibility language matches the actual default-visible
    behavior of `sandboxVisible` and the unavailable-entry contract.
 6. **Complete:** the passing CI matrix verifies the supported contract of
-   Storybook 10.x, React and React DOM 18-19, Node 20.19+/22.12+, npm 10-11,
+   Storybook 10.x-11.x, React and React DOM 18-19, Node 20.19+/22.12+ (22.12+
+   for Storybook 11), npm 10-11,
    and the current committed Playwright browser engines.
 7. **Complete:** CI preserves the platform-safe install path while enforcing
    both authoritative lockfiles with pinned npm 10.9.4 installs, then uses npm

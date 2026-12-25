@@ -1,6 +1,6 @@
 # Crossroads Agent System integration
 
-This package exposes a repository-owned, versioned discovery contract at [`.crossroads/live-code-sandbox.integration.json`](../.crossroads/live-code-sandbox.integration.json). It is a read-only description of the package for the existing `live_code_sandbox` registration and `live-code-sandbox-specialist` role in the [Crossroads Agent System](https://github.com/tsviser/crossroads-agent-system).
+This package exposes a repository-owned, versioned discovery contract at [`.crossroads/live-code-sandbox.integration.json`](../.crossroads/live-code-sandbox.integration.json). It is a read-only description of the package for the existing `live_code_sandbox` registration and `live-code-sandbox-specialist` role in the Crossroads Agent System.
 
 The Agent System remains authoritative for approvals, permissions, work-item state, governance, publishing, releases, and external writes. This package does not connect to a model provider, execute autonomous work, or claim live synchronization with the Agent System.
 
