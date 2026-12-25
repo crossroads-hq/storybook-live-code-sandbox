@@ -7,15 +7,17 @@ export {
   DEFAULT_CODE,
   DEFAULT_HISTORY_LIMIT,
   MAX_HISTORY_LIMIT,
+} from "./editorState";
+export {
   addRequiredPropsToSnippet,
   addStoryToSandboxStorage,
   createDefaultStorage,
+  getSafeTopLevelInsertionOffset,
   insertSnippet,
   insertSnippetSafely,
-  getSafeTopLevelInsertionOffset,
   safeParseStorage,
   validateJsx,
-} from "./editorState";
+} from "./deprecated";
 export type {
   AddStoryToSandboxInput,
   LiveCodeRegistryExample,

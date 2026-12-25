@@ -12,8 +12,7 @@ test("respects dark, reduced-motion, forced-color, and RTL preferences", async (
   }))).toEqual({ dark: true, forced: true, reduced: true });
 
   await page.locator("html").evaluate((element) => { element.dir = "rtl"; });
-  const search = page.getByRole("combobox", { name: "Search components" });
-  await search.fill("Button");
+  await page.getByRole("button", { name: "Button", exact: true }).click();
   const sidebarTabs = page.getByRole("tablist", { name: "Sandbox sidebar views" });
   await sidebarTabs.getByRole("tab", { name: "Props" }).press("ArrowRight");
   await expect(sidebarTabs.getByRole("tab", { name: "Components" })).toBeFocused();

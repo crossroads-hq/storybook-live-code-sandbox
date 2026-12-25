@@ -128,7 +128,7 @@ describe("default sandbox UI", () => {
     expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("offers search options and selects an exact option value", async () => {
+  it("filters by typing and never selects an option on its own", async () => {
     const user = userEvent.setup();
     const onOptionSelect = vi.fn();
     function Harness() {
@@ -146,9 +146,9 @@ describe("default sandbox UI", () => {
     }
 
     render(<Harness />);
-    const field = screen.getByRole("combobox", { name: "Search components" });
-    expect(field).toHaveAttribute("list");
+    const field = screen.getByRole("searchbox", { name: "Search components" });
     await user.type(field, "Button");
-    expect(onOptionSelect).toHaveBeenCalledWith("Button");
+    expect(field).toHaveValue("Button");
+    expect(onOptionSelect).not.toHaveBeenCalled();
   });
 });

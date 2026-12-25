@@ -158,7 +158,7 @@
 
 .sb-live-code-sandbox__body {
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(280px, 1fr) minmax(280px, 1fr);
+  grid-template-columns: clamp(180px, 26%, 280px) minmax(0, 1fr) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -218,6 +218,8 @@
   background: var(--sb-sandbox-bg);
   color: var(--sb-sandbox-text);
 }
+.sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) .sb-live-code-sandbox__registry input { border-color: var(--sb-sandbox-muted); }
+.sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) .sb-live-code-sandbox__registry input::placeholder { color: var(--sb-sandbox-muted); opacity: 1; }
 
 .sb-live-code-sandbox__categoryFilters {
   display: flex;
@@ -236,13 +238,13 @@
 .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) .sb-live-code-sandbox__propSuggestions button { border-radius: 999px; padding: 5px 8px; white-space: nowrap; }
 .sb-live-code-sandbox__categoryFilters span span { opacity: 0.7; }
 
-.sb-live-code-sandbox__registryList { display: grid; align-content: start; gap: 8px; min-height: 0; overflow: auto; }
+/* Rows keep their content height, so a short pane scrolls instead of squashing the cards. */
+.sb-live-code-sandbox__registryList { display: grid; grid-auto-rows: max-content; align-content: start; gap: 8px; min-height: 0; overflow: auto; }
 .sb-live-code-sandbox__registryList > button {
   display: grid;
   align-content: start;
   block-size: auto;
   gap: 3px;
-  min-block-size: 0;
   text-align: start;
   white-space: normal;
 }
@@ -260,8 +262,20 @@
   font-weight: var(--cr-font-weight-regular, 400);
 }
 
-.sb-live-code-sandbox__editorPane { position: relative; min-width: 0; min-height: 0; overflow: auto; border-inline-end: 1px solid var(--sb-sandbox-border); }
-.sb-live-code-sandbox__editorHost { min-height: 100%; }
+.sb-live-code-sandbox__editorPane { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-inline-end: 1px solid var(--sb-sandbox-border); }
+/* Source code reads left to right, also on a right-to-left page. */
+.sb-live-code-sandbox__editorHost { direction: ltr; display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; text-align: left; }
+.sb-live-code-sandbox__editorHost:focus-within + .sb-live-code-sandbox__editorEmpty { display: none; }
+.sb-live-code-sandbox__editorHint {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--sb-sandbox-surface);
+  color: var(--sb-sandbox-muted);
+  font-size: 12px;
+  visibility: hidden;
+}
+.sb-live-code-sandbox__editorHost:focus-within ~ .sb-live-code-sandbox__editorHint { visibility: visible; }
 .sb-live-code-sandbox__editorEmpty {
   position: absolute;
   inset: 0;
@@ -298,13 +312,21 @@
 }
 .sb-live-code-sandbox__toast--warning { border-color: var(--sb-sandbox-danger); color: var(--sb-sandbox-danger); }
 
-.sb-live-code-sandbox__dialogBackdrop { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.4); }
-.sb-live-code-sandbox__dialog { display: grid; gap: 12px; width: min(440px, 100%); padding: 20px; border: 1px solid var(--sb-sandbox-border); border-radius: 8px; background: var(--sb-sandbox-bg); color: var(--sb-sandbox-text); }
+.sb-live-code-sandbox__dialogBackdrop { position: absolute; inset: 0; z-index: 4; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.4); }
+.sb-live-code-sandbox__dialog { display: grid; gap: 12px; box-sizing: border-box; max-height: 100%; overflow: auto; width: min(440px, 100%); padding: 20px; border: 1px solid var(--sb-sandbox-border); border-radius: 8px; background: var(--sb-sandbox-bg); color: var(--sb-sandbox-text); }
 .sb-live-code-sandbox__dialog h2,
 .sb-live-code-sandbox__dialog p { margin: 0; }
 .sb-live-code-sandbox__dialog > div:last-child { display: flex; justify-content: flex-end; gap: 8px; }
 .sb-live-code-sandbox__settingsFields { display: grid !important; justify-content: stretch !important; gap: 12px !important; }
 .sb-live-code-sandbox__settingsFields > div { display: grid; grid-template-columns: auto minmax(72px, 120px) auto; align-items: center; gap: 8px; }
+
+/* A short window scrolls the whole sandbox instead of squeezing the panes away. */
+@media (max-height: 560px) {
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) { grid-template-rows: auto auto minmax(320px, 1fr); overflow-y: auto; }
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__toast,
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { position: fixed; }
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { padding: 4px; }
+}
 
 @media (prefers-color-scheme: dark) {
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) {
@@ -334,6 +356,8 @@
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) input:focus-visible {
     outline-color: Highlight;
   }
+  /* The browser would replace the text color but keep the fill, which hides the label. */
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--crossroads) [data-pressed="true"] > button { forced-color-adjust: none; }
 }
 
 .sb-live-code-sandbox--crossroads {
@@ -408,7 +432,7 @@
   .sb-live-code-sandbox__editorPane,
   .sb-live-code-sandbox__preview { display: none; height: 100%; box-sizing: border-box; border: 0; }
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__body[data-mobile-view="components"] .sb-live-code-sandbox__registry { display: grid; }
-  .sb-live-code-sandbox__body[data-mobile-view="code"] .sb-live-code-sandbox__editorPane { display: block; }
+  .sb-live-code-sandbox__body[data-mobile-view="code"] .sb-live-code-sandbox__editorPane { display: flex; }
   .sb-live-code-sandbox__body[data-mobile-view="preview"] .sb-live-code-sandbox__preview { display: block; }
 }
 
@@ -420,6 +444,10 @@
   .sb-live-code-sandbox--managed .cr-live-code-sandbox__resizablePanels > .cr-resizable-panels__handle { display: none; }
   .sb-live-code-sandbox--managed .sb-live-code-sandbox__editorPane,
   .sb-live-code-sandbox--managed .sb-live-code-sandbox__preview { display: none; height: 100%; box-sizing: border-box; border: 0; }
-  .sb-live-code-sandbox--managed .sb-live-code-sandbox__body[data-mobile-view="code"] .sb-live-code-sandbox__editorPane { display: block; }
+  .sb-live-code-sandbox--managed .sb-live-code-sandbox__body[data-mobile-view="code"] .sb-live-code-sandbox__editorPane { display: flex; }
   .sb-live-code-sandbox--managed .sb-live-code-sandbox__body[data-mobile-view="preview"] .sb-live-code-sandbox__preview { display: block; }
+}
+
+@media (max-width: 720px) and (max-height: 560px) {
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) { grid-template-rows: auto auto auto minmax(320px, 1fr); }
 }

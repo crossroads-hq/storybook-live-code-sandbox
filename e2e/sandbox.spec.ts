@@ -31,11 +31,11 @@ test("keeps drafts explicit and restores the last good preview after an error", 
 test("supports fallback search, tabs, and modal keyboard behavior", async ({ page }) => {
   await openSandbox(page);
 
-  const search = page.getByRole("combobox", { name: "Search components" });
-  const listId = await search.getAttribute("list");
-  expect(listId).toBeTruthy();
-  await expect(page.locator(`[id="${listId}"] option`)).toHaveCount(4);
-  await search.fill("Button");
+  await page.getByRole("searchbox", { name: "Search components" }).fill("Button");
+  await expect(editor(page)).not.toContainText("Button");
+  await page.getByRole("button", { name: "Button", exact: true }).press("Enter");
+  await expect(editor(page)).toContainText("<Button");
+  await expect(editor(page)).toBeFocused();
 
   const sidebarTabs = page.getByRole("tablist", { name: "Sandbox sidebar views" });
   const propsTab = sidebarTabs.getByRole("tab", { name: "Props" });
@@ -145,7 +145,7 @@ test("reports clipboard failures without claiming the composition was copied", a
   await expect(page.getByRole("alert")).toContainText(
     "Copy failed. Select the code in the editor and copy it manually.",
   );
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("status")).toBeEmpty();
 });
 
 test("reports fullscreen failures and keeps the workspace operable", async ({ page }) => {
@@ -158,4 +158,101 @@ test("reports fullscreen failures and keeps the workspace operable", async ({ pa
     "Fullscreen failed. Check browser permissions and try again.",
   );
   await expect(page.getByRole("region", { name: "Live code sandbox" })).toBeVisible();
+});
+
+test("types without losing text while a second tab is open", async ({ context, page }) => {
+  await openSandbox(page);
+  const secondPage = await context.newPage();
+  await openSandbox(secondPage);
+  await page.bringToFront();
+  const text = "The quick brown fox jumps over the lazy dog";
+
+  await editor(page).pressSequentially(text, { delay: 60 });
+
+  await expect(editor(page)).toHaveText(text);
+  await expect(editor(secondPage)).toHaveText(text);
+});
+
+test("composes with props, checkpoints, undo, and reset", async ({ page }) => {
+  await openSandbox(page);
+  const run = page.getByRole("button", { name: "Run code" });
+
+  await page.getByRole("button", { name: "Button", exact: true }).click();
+  await editor(page).press("ControlOrMeta+End");
+  await page.getByRole("button", { name: "Choose size value" }).click();
+  await page.getByRole("button", { name: "Set size to sm" }).click();
+  await expect(editor(page)).toContainText(/<Button [^>]*size="sm"[^>]*\/>/);
+  await run.click();
+  await expect(preview(page).getByRole("button")).toBeVisible();
+  await expect(run).toBeFocused();
+
+  await editor(page).fill("Second draft");
+  await editor(page).blur();
+  await editor(page).fill("Third draft");
+  await page.getByRole("button", { name: /^Restore Edited/ }).first().click();
+  await expect(editor(page)).toHaveText("Second draft");
+  await expect(preview(page).getByRole("button")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(editor(page)).toHaveText("Third draft");
+
+  const checkpoints = page.getByRole("button", { name: /^Restore / });
+  const count = await checkpoints.count();
+  await page.getByRole("button", { name: /^Delete Edited/ }).first().click();
+  await expect(checkpoints).toHaveCount(count - 1);
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await expect(checkpoints).toHaveCount(count);
+
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Reset" }).click();
+  await expect(editor(page)).toHaveText("");
+  await expect(checkpoints).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toHaveText("");
+});
+
+test("transfers a story as an unexecuted draft and reports a refused transfer", async ({ page }) => {
+  await page.goto("/iframe.html?id=examples-product-ui--action-set&viewMode=story");
+  await page.getByRole("button", { name: "Add to sandbox" }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to the sandbox.");
+  await openSandbox(page);
+  await expect(editor(page)).toContainText("Save changes");
+  await expect(preview(page).getByRole("button")).toHaveCount(0);
+
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 4, code: "" })), sandboxStorageKey);
+  await page.goto("/iframe.html?id=examples-product-ui--action-set&viewMode=story");
+  await page.getByRole("button", { name: "Add to sandbox" }).click();
+  await expect(page.getByRole("status")).toHaveText("Not added: Saved sandbox data cannot be read.");
+});
+
+test("lets the keyboard leave the editor", async ({ page }) => {
+  await openSandbox(page);
+  await editor(page).focus();
+  await expect(page.getByText("Press Escape, then Tab, to leave the editor.")).toBeVisible();
+  await editor(page).press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(editor(page)).not.toBeFocused();
+});
+
+test("never covers the line being edited", async ({ page }) => {
+  await openSandbox(page);
+  await editor(page).fill(Array.from({ length: 60 }, (_, index) => `Line ${index}`).join("\n"));
+  await editor(page).press("ControlOrMeta+End");
+  const hint = page.getByText("Press Escape, then Tab, to leave the editor.");
+  await expect(hint).toBeVisible();
+  await expect.poll(async () => {
+    const line = await page.locator(".cm-line").last().boundingBox();
+    const cover = await hint.boundingBox();
+    return Boolean(line && cover && line.y + line.height <= cover.y);
+  }).toBe(true);
+});
+
+test("keeps dialogs inside a small window", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openSandbox(page);
+  await page.getByRole("button", { name: "History settings" }).click();
+  const box = await page.getByRole("dialog").boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

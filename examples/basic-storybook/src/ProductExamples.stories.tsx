@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { addons } from "storybook/preview-api";
 import { addStoryToSandboxStorage } from "storybook-live-code-sandbox/storage";
 import { Badge, Button, Card, Notice } from "./DemoComponents";
@@ -6,20 +7,25 @@ import { Badge, Button, Card, Notice } from "./DemoComponents";
 const storageKey = "basic-storybook-live-sandbox";
 
 function AddToSandboxButton({ code, storyName }: { code: string; storyName: string }) {
+  const [result, setResult] = useState("");
+  const send = async () => {
+    try {
+      await addStoryToSandboxStorage({
+        channel: addons.getChannel(),
+        code,
+        storageKey,
+        storyName,
+      });
+      setResult("Added to the sandbox.");
+    } catch (error) {
+      setResult(`Not added: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  };
   return (
-    <Button
-      label="Add to sandbox"
-      variant="quiet"
-      size="sm"
-      onClick={() => {
-        addStoryToSandboxStorage({
-          channel: addons.getChannel(),
-          code,
-          storageKey,
-          storyName,
-        });
-      }}
-    />
+    <>
+      <Button label="Add to sandbox" variant="quiet" size="sm" onClick={() => { void send(); }} />
+      <span role="status">{result}</span>
+    </>
   );
 }
 

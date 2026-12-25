@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import userEvent from "@testing-library/user-event";
+import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveCodeSandboxProvider } from "./LiveCodeSandboxProvider";
-import { createDefaultStorage, safeParseStorage } from "./editorState";
+import { addStoryToSandboxStorage, createDefaultStorage, safeParseStorage } from "./editorState";
 import { getLiveCodeSandboxSyncEvent } from "./events";
 
 const registry = [
@@ -449,8 +451,8 @@ describe("LiveCodeSandboxProvider", () => {
 
     await user.click(screen.getByRole("button", { name: "Run code" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Preview updated."));
-    expect(preview).toHaveTextContent(/^$/);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Preview cleared."));
+    expect(preview).toHaveTextContent("The preview appears here after you press Run.");
     expect(safeParseStorage(window.localStorage.getItem("empty-run")).lastSuccessfulCode).toBe("");
   });
 
@@ -552,13 +554,13 @@ describe("LiveCodeSandboxProvider", () => {
     await user.click(screen.getByRole("button", { name: "Choose variant value" }));
     await user.click(screen.getByRole("button", { name: "Set variant to primary" }));
 
-    expect(screen.getByRole("button", { name: "Restore 2 insertions" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete 2 insertions checkpoint" }));
-    expect(screen.queryByRole("button", { name: "Restore 2 insertions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Restore 2 insertions/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Delete 2 insertions/ }));
+    expect(screen.queryByRole("button", { name: /^Restore 2 insertions/ })).not.toBeInTheDocument();
     expect(editorText()).toContain("Button");
 
     await user.click(within(screen.getByRole("status")).getByRole("button", { name: "Undo" }));
-    expect(screen.getByRole("button", { name: "Restore 2 insertions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Restore 2 insertions/ })).toBeInTheDocument();
   });
 
   it("creates one typing checkpoint on blur", async () => {
@@ -569,7 +571,7 @@ describe("LiveCodeSandboxProvider", () => {
     await user.keyboard("<Card />");
     fireEvent.blur(content);
 
-    expect(await screen.findByRole("button", { name: "Restore Edited" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Restore Edited/ })).toBeInTheDocument();
     await waitFor(() => expect(
       safeParseStorage(window.localStorage.getItem("typing")).checkpoints
         .filter((checkpoint) => checkpoint.label === "Edited"),
@@ -586,7 +588,7 @@ describe("LiveCodeSandboxProvider", () => {
 
     expect(screen.getByLabelText("Live code sandbox")).toBeInTheDocument();
     expect(editorText()).toBe("");
-    expect(screen.queryByRole("button", { name: "Restore 1 insertions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Restore 1 insertions/ })).not.toBeInTheDocument();
     expect(safeParseStorage(window.localStorage.getItem("reset"))).toMatchObject({
       code: "",
       checkpoints: [],
@@ -644,7 +646,8 @@ describe("LiveCodeSandboxProvider", () => {
     );
   });
 
-  it("reports invalid initial storage without loading it", async () => {
+  it("keeps saved data it cannot read until the person resets", async () => {
+    const user = userEvent.setup();
     window.localStorage.setItem("invalid-initial-storage", "not-json");
     render(
       <LiveCodeSandboxProvider
@@ -655,9 +658,17 @@ describe("LiveCodeSandboxProvider", () => {
       />
     );
 
-    expect(await screen.findByText("Saved sandbox state was invalid and was not loaded."))
-      .toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("was left unchanged");
     expect(editorText()).toBe("<Card />");
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(window.localStorage.getItem("invalid-initial-storage")).toBe("not-json");
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(
+      safeParseStorage(window.localStorage.getItem("invalid-initial-storage")).code,
+    ).toBe("<Card />"));
   });
 
   it("rehydrates deliberately when the storage key changes", async () => {
@@ -732,5 +743,292 @@ describe("LiveCodeSandboxProvider", () => {
       .toBeInTheDocument();
     expect(screen.getByRole("textbox")).toBeInTheDocument();
     setItem.mockRestore();
+  });
+
+  it("judges a Run by its own result when the saved preview no longer renders", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("stale-preview", JSON.stringify({
+      ...createDefaultStorage("<Card />"),
+      lastSuccessfulCode: "<Gone />",
+    }));
+    renderSandbox("stale-preview");
+    expect(await screen.findByText(/Preview could not render:.*Gone is not defined/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Composition preview")).toHaveTextContent("Card"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("runs a valid draft after a component crashes on interaction", async () => {
+    const user = userEvent.setup();
+    const Fragile = () => {
+      const [broken, setBroken] = useState(false);
+      if (broken) throw new Error("Crashed on click");
+      return <button onClick={() => setBroken(true)} type="button">Break</button>;
+    };
+    render(
+      <LiveCodeSandboxProvider initialCode="<Fragile />" registry={registry} scope={{ Card, Fragile }} storageKey="crash" />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Break" }));
+    expect(await screen.findByText(/Preview could not render:.*Crashed on click/)).toBeInTheDocument();
+
+    act(() => window.dispatchEvent(new CustomEvent("live-code-sandbox:crash", {
+      detail: { ...createDefaultStorage("<Fragile />"), code: "<Card />" },
+    })));
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Composition preview")).toHaveTextContent("Card"));
+  });
+
+  it("loads source with Windows line endings", () => {
+    const code = "<Card />\r\n<Card />\r\n<Card />";
+    window.localStorage.setItem("crlf", JSON.stringify({ ...createDefaultStorage(), code, cursor: code.length }));
+    renderSandbox("crlf");
+    expect(document.querySelectorAll(".cm-line")).toHaveLength(3);
+  });
+
+  it("does not write back state that came from storage or another tab", async () => {
+    window.localStorage.setItem("idle-tab", JSON.stringify(createDefaultStorage("<Card />")));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    renderSandbox("idle-tab");
+    act(() => window.dispatchEvent(new StorageEvent("storage", {
+      key: "idle-tab",
+      newValue: JSON.stringify(createDefaultStorage("<Link />")),
+    })));
+    expect(editorText()).toBe("<Link />");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+
+  it("keeps Undo when another tab changes the code", async () => {
+    const user = userEvent.setup();
+    renderSandbox("remote-undo");
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    const draft = editorText();
+    act(() => window.dispatchEvent(new StorageEvent("storage", {
+      key: "remote-undo",
+      newValue: JSON.stringify(createDefaultStorage(`${draft}<Card />`)),
+    })));
+    expect(editorText()).toBe(`${draft}<Card />`);
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(editorText()).toBe("<Card />");
+  });
+
+  it("keeps a newer payload that another tab writes", async () => {
+    const user = userEvent.setup();
+    renderSandbox("newer-tab");
+    const newer = JSON.stringify({ version: 4, code: "<Future />" });
+    window.localStorage.setItem("newer-tab", newer);
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "newer-tab", newValue: newer })));
+    expect(screen.getByRole("alert")).toHaveTextContent("was left unchanged");
+
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(window.localStorage.getItem("newer-tab")).toBe(newer);
+  });
+
+  it("includes unsaved typing in a story transfer", async () => {
+    const user = userEvent.setup();
+    renderSandbox("transfer-flush");
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("<Card />");
+    act(() => { addStoryToSandboxStorage({ storageKey: "transfer-flush", code: "<Link />", storyName: "Link" }); });
+    expect(safeParseStorage(window.localStorage.getItem("transfer-flush")).code).toBe("<Card />\n<Link />");
+  });
+
+  it("adds a prop to the component's tag wherever the cursor is", async () => {
+    const user = userEvent.setup();
+    renderSandbox("prop-target");
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    const view = EditorView.findFromDOM(screen.getByRole("textbox"));
+    act(() => view?.dispatch({ selection: { anchor: view.state.doc.length } }));
+    await user.click(screen.getByRole("button", { name: "Add advancedProp prop" }));
+    expect(editorText()).toBe('<Button disabled advancedProp="value">Save</Button>');
+  });
+
+  it("offers props for the component at the cursor after a reload", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("reload-props", JSON.stringify({ ...createDefaultStorage("<Button>Save</Button>"), cursor: 7 }));
+    renderSandbox("reload-props");
+    await user.click(screen.getByRole("tab", { name: "Props" }));
+    expect(screen.getByLabelText("Button prop suggestions")).toBeInTheDocument();
+  });
+
+  it("counts insertion checkpoints in StrictMode", async () => {
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <LiveCodeSandboxProvider checkpointInterval={1} registry={registry} scope={{ Button, Card, IconButton, Link }} storageKey="strict" />
+      </StrictMode>,
+    );
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    expect(screen.getAllByRole("button", { name: /^Restore 1 insertions/ })).toHaveLength(1);
+  });
+
+  it("marks the restored checkpoint", async () => {
+    const user = userEvent.setup();
+    renderSandbox("pressed", 1);
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(editorText()).toBe("");
+    await user.click(screen.getByRole("button", { name: /^Restore 1 insertions/ }));
+    expect(editorText()).toContain("Save</Button>");
+    expect(screen.getByRole("button", { name: /^Restore 1 insertions/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps preview state when a parent passes an equal inline scope", async () => {
+    const user = userEvent.setup();
+    const Counter = () => {
+      const [count, setCount] = useState(0);
+      return <button onClick={() => setCount(count + 1)} type="button">Count {count}</button>;
+    };
+    const sandbox = () => (
+      <LiveCodeSandboxProvider initialCode="<Counter />" registry={registry} scope={{ Counter }} storageKey="inline-scope" />
+    );
+    const view = render(sandbox());
+    await user.click(await screen.findByRole("button", { name: "Count 0" }));
+    view.rerender(sandbox());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("button", { name: "Count 1" })).toBeInTheDocument();
+  });
+
+  it("clears a failed Run message when the draft changes, and keeps focus on Run", async () => {
+    const user = userEvent.setup();
+    renderSandbox("stale-message");
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("<Missing />");
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    expect(await screen.findByText(/Preview was not updated:.*Missing is not defined/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus();
+
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("x");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("moves focus somewhere useful when a control removes itself", async () => {
+    const user = userEvent.setup();
+    renderSandbox("focus", 1);
+    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: "Add advancedProp prop" }));
+    await user.click(screen.getAllByRole("button", { name: /^Delete 1 insertions/ })[0]!);
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Restore 1 insertions/ })).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
+
+    await user.click(screen.getByRole("button", { name: /^Delete 1 insertions/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
+  });
+
+  it("reports the draft's own error when the saved preview is broken too", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("two-errors", JSON.stringify({
+      ...createDefaultStorage("<Missing />"),
+      lastSuccessfulCode: "<Gone />",
+    }));
+    renderSandbox("two-errors");
+    await screen.findByText(/Gone is not defined/);
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    await screen.findByText(/Preview was not updated:.*Missing is not defined/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(/Preview was not updated:.*Missing is not defined/)).toBeInTheDocument();
+  });
+
+  it("announces the same invalid draft again on the next Run", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("repeat-invalid", JSON.stringify({ ...createDefaultStorage(), code: "<Card" }));
+    renderSandbox("repeat-invalid");
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    const first = screen.getByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Run code" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Preview was not run");
+    expect(screen.getByRole("alert")).not.toBe(first);
+  });
+
+  it("saves a draft again after a failed write", async () => {
+    const user = userEvent.setup();
+    renderSandbox("retry-write");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    expect(await screen.findByText(/Sandbox storage is full/)).toBeInTheDocument();
+    expect(() => addStoryToSandboxStorage({ storageKey: "retry-write", code: "<Link />", storyName: "Link" }))
+      .toThrow("could not be saved");
+    setItem.mockRestore();
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(safeParseStorage(window.localStorage.getItem("retry-write")).code).toBe("<Card />");
+  });
+
+  it("saves pending edits on unmount", async () => {
+    const user = userEvent.setup();
+    const view = renderSandbox("unmount-flush");
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    view.unmount();
+    expect(safeParseStorage(window.localStorage.getItem("unmount-flush")).code).toBe("<Card />");
+  });
+
+  it("protects unreadable data and writes nothing extra when the storage key changes", async () => {
+    window.localStorage.setItem("readable", JSON.stringify(createDefaultStorage("<Card />")));
+    window.localStorage.setItem("unreadable", "not-json");
+    window.localStorage.setItem("other", JSON.stringify(createDefaultStorage("<Link />")));
+    const sandbox = (storageKey: string) => (
+      <LiveCodeSandboxProvider registry={registry} scope={{ Button, Card, IconButton, Link }} storageKey={storageKey} />
+    );
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const view = render(sandbox("readable"));
+    for (const key of ["unreadable", "other"]) {
+      view.rerender(sandbox(key));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    view.unmount();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    expect(window.localStorage.getItem("unreadable")).toBe("not-json");
+  });
+
+  it("starts over without writing when another tab clears storage", async () => {
+    window.localStorage.setItem("cleared", "not-json");
+    const user = userEvent.setup();
+    renderSandbox("cleared");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    window.localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Card" }));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(safeParseStorage(window.localStorage.getItem("cleared")).code).toBe("<Card />");
+  });
+
+  it("ignores changes to sessionStorage", () => {
+    window.localStorage.setItem("session-event", JSON.stringify(createDefaultStorage("<Card />")));
+    renderSandbox("session-event");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null, storageArea: window.sessionStorage }));
+    });
+    expect(editorText()).toBe("<Card />");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null, storageArea: window.localStorage }));
+    });
+    expect(editorText()).toBe("");
+  });
+
+  it("does not write an older state back when the page closes during a sync", () => {
+    renderSandbox("close-during-sync");
+    const newer = JSON.stringify(createDefaultStorage("<Link />"));
+    window.localStorage.setItem("close-during-sync", newer);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "close-during-sync", newValue: newer }));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(window.localStorage.getItem("close-during-sync")).toBe(newer);
   });
 });

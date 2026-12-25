@@ -4,15 +4,15 @@ import type {
   LiveCodeRegistryProp,
   LiveCodeSandboxStorage,
 } from "./types";
-import { jsxLanguage } from "@codemirror/lang-javascript";
 import { getLiveCodeSandboxSyncEvent } from "./events";
+import { getJsxTags, parseJsxSource } from "./jsxTags";
 
 export const DEFAULT_CODE = "";
 export const DEFAULT_CHECKPOINT_INTERVAL = 5;
 export const DEFAULT_HISTORY_LIMIT = 8;
 export const MAX_HISTORY_LIMIT = 50;
 
-export type SandboxStorageReadOutcome = "empty" | "invalid" | "loaded" | "unavailable";
+export type SandboxStorageReadOutcome = "empty" | "invalid" | "loaded" | "migrated" | "unavailable";
 export type SandboxStorageWriteFailure = "quota" | "unavailable" | "unknown";
 export type SandboxStorageReadResult = {
   outcome: SandboxStorageReadOutcome;
@@ -32,20 +32,32 @@ export const normalizeHistoryLimit = (value: number | undefined): number =>
     ? Math.min(MAX_HISTORY_LIMIT, Math.max(1, Math.floor(value ?? DEFAULT_HISTORY_LIMIT)))
     : DEFAULT_HISTORY_LIMIT;
 
+/** Asks a mounted workspace to save its latest draft. The workspace cancels the event if it cannot. */
+export const getLiveCodeSandboxFlushEvent = (storageKey: string) => `live-code-sandbox/flush:${storageKey}`;
+
+/**
+ * CodeMirror stores every line break as one character, so a cursor is only
+ * valid against source that does the same. Source normalizes on every way in.
+ */
+export const normalizeLineEndings = (code: string): string => code.replace(/\r\n?/g, "\n");
+
 export const createDefaultStorage = (
   initialCode = DEFAULT_CODE,
   checkpointInterval = DEFAULT_CHECKPOINT_INTERVAL,
   historyLimit = DEFAULT_HISTORY_LIMIT,
-): LiveCodeSandboxStorage => ({
-  version: 3,
-  code: initialCode,
-  cursor: initialCode.length,
-  lastSuccessfulCode: initialCode,
-  checkpoints: [],
-  checkpointInterval: normalizeCheckpointInterval(checkpointInterval),
-  historyLimit: normalizeHistoryLimit(historyLimit),
-  insertionActionCount: 0,
-});
+): LiveCodeSandboxStorage => {
+  const code = normalizeLineEndings(initialCode);
+  return {
+    version: 3,
+    code,
+    cursor: code.length,
+    lastSuccessfulCode: code,
+    checkpoints: [],
+    checkpointInterval: normalizeCheckpointInterval(checkpointInterval),
+    historyLimit: normalizeHistoryLimit(historyLimit),
+    insertionActionCount: 0,
+  };
+};
 
 export const clampCursor = (cursor: number, code: string): number =>
   Math.max(0, Math.min(cursor, code.length));
@@ -74,7 +86,7 @@ const withSnippetSpacing = (code: string, snippet: string, offset: number) => {
 };
 
 const treeHasErrors = (code: string) => {
-  const cursor = jsxLanguage.parser.parse(`<>${code}</>`).cursor();
+  const cursor = parseJsxSource(code).cursor();
   do {
     if (cursor.type.isError) return true;
   } while (cursor.next());
@@ -85,7 +97,7 @@ export const getSafeTopLevelInsertionOffset = (code: string, cursor: number): nu
   if (!code.trim()) return 0;
   const prefixLength = 2;
   const wrapped = `<>${code}</>`;
-  const tree = jsxLanguage.parser.parse(wrapped);
+  const tree = parseJsxSource(code);
   if (treeHasErrors(code) || tree.length !== wrapped.length) return null;
 
   const root = tree.cursor();
@@ -155,34 +167,22 @@ const createCheckpointSuffix = (checkpointCount: number): string => {
   return `${checkpointCount}-${fallbackCheckpointSequence}-${Math.random().toString(36).slice(2)}`;
 };
 
-export const getPropInsertionOffset = (snippet: string): number => {
-  const openingTag = snippet.match(/<[A-Z][\w.]*(?=[\s/>])/);
-  if (!openingTag || openingTag.index === undefined) return snippet.length;
-  const tagStart = openingTag.index + openingTag[0].length;
-  const closingBracket = snippet.indexOf(">", tagStart);
-  if (closingBracket < 0) return snippet.length;
-  if (snippet[closingBracket - 1] !== "/") return closingBracket;
-  let insertionOffset = closingBracket - 1;
-  while (insertionOffset > tagStart && /\s/.test(snippet[insertionOffset - 1])) {
-    insertionOffset -= 1;
-  }
-  return insertionOffset;
-};
+const getFirstComponentTag = (snippet: string) =>
+  getJsxTags(snippet).find((tag) => /^[A-Z]/.test(tag.name)) ?? null;
 
-export const getOpeningTagPropNames = (code: string, cursor: number): string[] => {
-  const safeCursor = clampCursor(cursor, code);
-  const tagStart = code.lastIndexOf("<", safeCursor);
-  if (tagStart < 0) return [];
-  return Array.from(
-    code.slice(tagStart, safeCursor).matchAll(/\s([A-Za-z_$][\w$:-]*)(?=\s*=|\s|$)/g),
-    (match) => match[1],
-  );
-};
+export const getPropInsertionOffset = (snippet: string): number =>
+  getFirstComponentTag(snippet)?.insertionOffset ?? snippet.length;
 
 export const getStringLiteralOptions = (type = ""): string[] =>
   Array.from(type.matchAll(/["']([^"']+)["']/g), (match) => match[1]);
 
 const firstStringLiteral = (type = "") => getStringLiteralOptions(type)[0];
+
+const unquote = (value: string) => value.match(/^(["'`])(.*)\1$/s)?.[2] ?? value;
+
+/** JSX strings have no backslash escapes, so such values need an expression. */
+const toJsxStringValue = (value: string) =>
+  /["\\\n]/.test(value) ? `{${JSON.stringify(value)}}` : `"${value}"`;
 
 export const createPropAssignment = (prop: LiveCodeRegistryProp): string | null => {
   if (prop.name === "children") return null;
@@ -195,7 +195,9 @@ export const createPropAssignment = (prop: LiveCodeRegistryProp): string | null 
     return ` ${prop.name}={${defaultValue ?? type.match(/\d+/)?.[0] ?? "0"}}`;
   }
   if (/string|ReactNode|^["']/.test(type) || firstStringLiteral(type)) {
-    return ` ${prop.name}=${JSON.stringify(defaultValue ?? firstStringLiteral(type) ?? "value")}`;
+    return ` ${prop.name}=${toJsxStringValue(
+      defaultValue === undefined ? firstStringLiteral(type) ?? "value" : unquote(defaultValue),
+    )}`;
   }
   return ` ${prop.name}={${defaultValue ?? "undefined"}}`;
 };
@@ -204,8 +206,9 @@ export const addRequiredPropsToSnippet = (
   snippet: string,
   props: LiveCodeRegistryProp[] = [],
 ): string => {
-  const insertionOffset = getPropInsertionOffset(snippet);
-  const existingProps = new Set(getOpeningTagPropNames(snippet, insertionOffset));
+  const tag = getFirstComponentTag(snippet);
+  const insertionOffset = tag?.insertionOffset ?? snippet.length;
+  const existingProps = new Set(tag?.attributeNames);
   const assignments = props
     .filter((prop) => prop.required && prop.name !== "children" && !existingProps.has(prop.name))
     .map(createPropAssignment)
@@ -246,17 +249,24 @@ export const parseSandboxStoragePayload = (
       ? parsed.historyLimit
       : historyLimit,
   );
-  const code = parsed.code;
+  const code = normalizeLineEndings(parsed.code);
   return {
     version: 3,
     code,
     cursor: clampCursor(Number.isFinite(parsed.cursor) ? Number(parsed.cursor) : code.length, code),
-    lastSuccessfulCode: typeof parsed.lastSuccessfulCode === "string" ? parsed.lastSuccessfulCode : code,
+    // Without a recorded run nothing has been executed, so the draft must not be.
+    lastSuccessfulCode: typeof parsed.lastSuccessfulCode === "string"
+      ? normalizeLineEndings(parsed.lastSuccessfulCode)
+      : "",
     checkpoints: Array.isArray(parsed.checkpoints)
-      ? parsed.checkpoints.filter(isCheckpoint).map((checkpoint) => ({
-        ...checkpoint,
-        cursor: clampCursor(checkpoint.cursor, checkpoint.code),
-      })).slice(-effectiveLimit)
+      ? parsed.checkpoints.filter(isCheckpoint).map((checkpoint) => {
+        const checkpointCode = normalizeLineEndings(checkpoint.code);
+        return {
+          ...checkpoint,
+          code: checkpointCode,
+          cursor: clampCursor(checkpoint.cursor, checkpointCode),
+        };
+      }).slice(-effectiveLimit)
       : [],
     checkpointInterval: normalizeCheckpointInterval(
       parsed.version === 3 && typeof parsed.checkpointInterval === "number"
@@ -283,7 +293,7 @@ export const safeParseStorage = (
     ?? createDefaultStorage(initialCode, checkpointInterval, historyLimit);
 };
 
-const getBrowserStorage = (): Storage | null => {
+export const getBrowserStorage = (): Storage | null => {
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage;
@@ -315,7 +325,7 @@ export const readSandboxStorage = (
     }
     const state = parseSandboxStoragePayload(raw, checkpointInterval, historyLimit);
     return state
-      ? { outcome: "loaded", state }
+      ? { outcome: (JSON.parse(raw) as { version: number }).version === state.version ? "loaded" : "migrated", state }
       : {
         outcome: "invalid",
         state: createDefaultStorage(initialCode, checkpointInterval, historyLimit),
@@ -353,7 +363,7 @@ export const validateJsx = (code: string): string | null => {
   const trimmed = code.trim();
   if (!trimmed) return null;
   return treeHasErrors(trimmed)
-    ? "JSX appears incomplete: angle brackets are unbalanced."
+    ? "This is not valid JSX. Check for an unclosed tag, brace, or quote. Imports and statements cannot run here."
     : null;
 };
 
@@ -373,6 +383,10 @@ export const addStoryToSandboxStorage = ({
   if (typeof window === "undefined" || !code.trim()) {
     throw new Error("Story source is unavailable.");
   }
+  // A workspace open on this page may hold typing it has not saved yet.
+  const draftIsSaved = window.dispatchEvent(
+    new Event(getLiveCodeSandboxFlushEvent(storageKey), { cancelable: true }),
+  );
   const readResult = readSandboxStorage(
     storageKey,
     DEFAULT_CODE,
@@ -380,8 +394,10 @@ export const addStoryToSandboxStorage = ({
     historyLimit,
   );
   if (readResult.outcome === "unavailable") throw new Error("Sandbox storage is unavailable.");
+  if (!draftIsSaved) throw new Error("The open sandbox has changes that could not be saved.");
+  if (readResult.outcome === "invalid") throw new Error("Saved sandbox data cannot be read.");
   const current = readResult.state;
-  const inserted = insertSnippetSafely(current.code, code, current.cursor);
+  const inserted = insertSnippetSafely(current.code, normalizeLineEndings(code), current.cursor);
   if (!inserted) throw new Error("No safe top-level insertion point is available.");
   const next: LiveCodeSandboxStorage = {
     ...current,
