@@ -9,8 +9,7 @@
   "agentSystem": {
     "registryEntry": "live_code_sandbox",
     "agent": "live-code-sandbox-specialist",
-    "skill": "crossroads-live-code-sandbox",
-    "source": "https://github.com/tsviser/crossroads-agent-system"
+    "skill": "crossroads-live-code-sandbox"
   },
   "publicExports": [
     {
@@ -109,11 +108,6 @@
       "label": "observed",
       "claim": "The provider passes the curated registry into the registry panel.",
       "pointer": "src/LiveCodeSandboxProvider.tsx:471"
-    },
-    {
-      "label": "observed",
-      "claim": "The canonical agent-system registration is live_code_sandbox.",
-      "pointer": "https://github.com/tsviser/crossroads-agent-system/blob/main/skills/registry.yaml"
     },
     {
       "label": "proposed",
