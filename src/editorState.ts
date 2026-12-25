@@ -293,7 +293,7 @@ export const safeParseStorage = (
     ?? createDefaultStorage(initialCode, checkpointInterval, historyLimit);
 };
 
-const getBrowserStorage = (): Storage | null => {
+export const getBrowserStorage = (): Storage | null => {
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage;

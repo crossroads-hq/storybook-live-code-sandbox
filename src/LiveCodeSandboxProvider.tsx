@@ -14,6 +14,7 @@ import {
   addCheckpoint,
   createDefaultStorage,
   createPropAssignment,
+  getBrowserStorage,
   getLiveCodeSandboxFlushEvent,
   getPreviewCode,
   getPropInsertionOffset,
@@ -299,6 +300,8 @@ export function LiveCodeSandboxProvider({
     };
     const parse = (payload: unknown) => parseSandboxStoragePayload(payload, checkpointInterval, historyLimit);
     const onStorage = (event: StorageEvent) => {
+      // sessionStorage sends the same event.
+      if (event.storageArea && event.storageArea !== getBrowserStorage()) return;
       // A null key means the whole store was cleared.
       if (event.key !== null && event.key !== storageKey) return;
       if (event.newValue === null) {

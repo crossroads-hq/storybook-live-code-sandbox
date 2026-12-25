@@ -919,6 +919,9 @@ describe("LiveCodeSandboxProvider", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /^Restore 1 insertions/ })).toHaveFocus());
     await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
+
+    await user.click(screen.getByRole("button", { name: /^Delete 1 insertions/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
   });
 
   it("reports the draft's own error when the saved preview is broken too", async () => {
@@ -1003,6 +1006,19 @@ describe("LiveCodeSandboxProvider", () => {
     await user.click(screen.getByRole("button", { name: "Card" }));
     act(() => window.dispatchEvent(new Event("pagehide")));
     expect(safeParseStorage(window.localStorage.getItem("cleared")).code).toBe("<Card />");
+  });
+
+  it("ignores changes to sessionStorage", () => {
+    window.localStorage.setItem("session-event", JSON.stringify(createDefaultStorage("<Card />")));
+    renderSandbox("session-event");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null, storageArea: window.sessionStorage }));
+    });
+    expect(editorText()).toBe("<Card />");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null, storageArea: window.localStorage }));
+    });
+    expect(editorText()).toBe("");
   });
 
   it("does not write an older state back when the page closes during a sync", () => {
