@@ -152,7 +152,7 @@ Upgrading from `0.1.x` requires one change: `addStoryToSandboxStorage` on the `.
 - Node.js `20.19+` or `22.12+`; CI verifies Node 20.19, 22.12, and 24.
 - npm 10 or 11.
 - React and React DOM 18 or 19, with matching major versions.
-- Storybook 10.x.
+- Storybook 10.x or 11.x.
 - Current Playwright Chromium, Firefox, and WebKit engines used by this repository.
 
 The package and basic consumer lockfiles are authoritative. CI uses the

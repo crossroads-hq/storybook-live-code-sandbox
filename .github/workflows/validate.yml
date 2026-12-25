@@ -69,7 +69,7 @@ jobs:
         run: npm run test:browser
 
   compatibility:
-    name: Compatibility (Node ${{ matrix.node }}, React ${{ matrix.react }})
+    name: Compatibility (Node ${{ matrix.node }}, React ${{ matrix.react }}, Storybook ${{ matrix.storybook }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -79,10 +79,12 @@ jobs:
             react: 18.3.1
             react_types: 18.3.31
             react_dom_types: 18.3.7
+            storybook: 10.6.3
           - node: 22.12.0
             react: 19.2.8
             react_types: 19.2.18
             react_dom_types: 19.2.4
+            storybook: 11.1.0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,10 +120,10 @@ jobs:
       - name: Select resolver npm for the React pin
         run: npm install --global "npm@${RESOLVER_NPM_VERSION}" --ignore-scripts --no-audit --no-fund
 
-      - name: Select React compatibility version
+      - name: Select React and Storybook compatibility versions
         run: |
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund react@${{ matrix.react }} react-dom@${{ matrix.react }} @types/react@${{ matrix.react_types }} @types/react-dom@${{ matrix.react_dom_types }}
-          npm install --prefix examples/basic-storybook --no-save --package-lock=false --ignore-scripts --no-audit --no-fund react@${{ matrix.react }} react-dom@${{ matrix.react }}
+          npm install --prefix examples/basic-storybook --no-save --package-lock=false --ignore-scripts --no-audit --no-fund react@${{ matrix.react }} react-dom@${{ matrix.react }} storybook@${{ matrix.storybook }} @storybook/addon-docs@${{ matrix.storybook }} @storybook/react-vite@${{ matrix.storybook }}
 
       - name: Verify package and local Storybook consumer
         run: |

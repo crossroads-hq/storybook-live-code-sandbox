@@ -1,13 +1,14 @@
-# Phase 02 of the fleet CI roadmap. Grouped weekly so a quiet week produces
-# one reviewable PR per ecosystem, with exact pinned versions -- unlike the
-# semver-range `npm update` pattern this fleet has retired.
+# Phase 02 of the fleet CI roadmap. Grouped monthly: the package is in light
+# maintenance (security and Storybook updates only), so one reviewable PR per
+# ecosystem a month is enough. Versions stay exact and pinned -- unlike the
+# semver-range `npm update` pattern this fleet has retired. Security updates
+# are not on this schedule; Dependabot raises them when an advisory lands.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: sunday
+      interval: monthly
     groups:
       npm:
         patterns: ["*"]
@@ -25,16 +26,14 @@ updates:
   - package-ecosystem: npm
     directory: /examples/basic-storybook
     schedule:
-      interval: weekly
-      day: sunday
+      interval: monthly
     groups:
       npm:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: sunday
+      interval: monthly
     groups:
       actions:
         patterns: ["*"]
