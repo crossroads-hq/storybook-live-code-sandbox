@@ -1,8 +1,8 @@
-# Roadmap to the 0.2.0 release candidate
+# Roadmap
 
 Status: **alpha; not production-ready**
 
-Version: `0.2.0` prepared on `main`, unpublished; `0.1.2` is the published release.
+Version: `0.2.0`, published on npm 2026-12-25 from `ff9b74e` (tag `v0.2.0`).
 
 Last reviewed: 2026-12-25
 
@@ -16,14 +16,14 @@ wants to try several of their own components together without writing a
 throwaway story. They install the package, compose a layout, run it, and recover
 from mistakes without reading this package's source.
 
-Demand is unknown. `0.1.2` has about 19 downloads a week and no reported
+Demand is unknown. Before `0.2.0` the package had about 19 downloads a week and no reported
 dependents, and no one outside the project has opened an issue. Downloads can be
 automated, so they are not evidence of use.
 
 ## Principles
 
-- **Stable before larger.** Until `0.2.0` ships, only defects, evidence, and
-  contract decisions go in.
+- **Stable before larger.** Until the human checks in #29 are done, only defects,
+  evidence, and contract decisions go in.
 - **Small.** A dependency or a public export needs a use that nothing already
   here covers.
 - **Modular.** Parsing, persistence, the editor, and the UI stay separate
@@ -38,29 +38,31 @@ the earlier "P0 complete" status had missed: stuck runs and CRLF source (#72),
 lost work (#73), misplaced props (#74), and layout, keyboard, and contrast
 problems (#75). #76 fixed them, with regression tests.
 
-## Now: prove the package as people receive it
+## Done: release 0.2.0
 
-1. **Done.** CI installs the packed tarball into a separate Storybook, imports
-   every public entry point, and builds it.
-2. **Done.** The same check fails if a second copy of React or CodeMirror is
-   installed.
-3. **Done.** The Chromium tests run against that tarball on Storybook 10.6 with
-   React 18 and on Storybook 11.1 with React 19.
-4. **Done.** The package bundles no third-party code. Its dependencies install
-   with their own licenses.
-5. **Open.** The API and storage contract is accepted as alpha-stable (#30).
+CI installs the packed tarball into a separate Storybook, imports every entry
+point, checks the types, builds it, and runs the Chromium tests on Storybook 10.6
+with React 18 and on Storybook 11.1 with React 19. The release run packed the
+tarball, tested it on Storybook 11.1, and published that file with provenance
+(#31). Downloaded from npm, it passed the same checks and Chromium tests in both
+setups. The maintainer approved publishing it as an alpha (#30) before the human
+checks below.
 
-Gate: all five hold on one commit. That commit and its tarball are the release
-candidate (#31). There is no separate npm prerelease.
+## Now: check it by hand
 
-## Then: release 0.2.0
+A person checks the published version: screen-reader announcements and focus,
+browser zoom, a private window in Safari, and one real phone (#29). Fixes go out
+as `0.2.x` patches. A later change to runtime code repeats the checks it affects.
 
-1. A person checks the release candidate: screen-reader announcements and focus,
-   browser zoom, a private window in Safari, and one real phone (#29). A later
-   change to runtime code repeats the checks it affects.
-2. The maintainer approves publishing. A `v0.2.0` tag on that commit publishes
-   it with provenance.
-3. A clean project installs `0.2.0` from npm and runs the quick start.
+## Releasing
+
+1. All checks pass on the exact commit on `main`, and the maintainer approves
+   publishing that version.
+2. A GitHub release with a new `v*` tag on that commit starts `publish.yml`. The
+   npm package must list this repository and `publish.yml` as a trusted
+   publisher. npm can report a mismatch as `E404` on upload; correct the
+   setting and re-run the failed job. Never move the tag.
+3. A clean project installs the version from npm, and the browser tests pass.
 
 If a release is bad, deprecate that version on npm with a message that names the
 version to use, and publish a fix as a new patch.
@@ -78,7 +80,7 @@ Review the direction 90 days after the release.
 Watching two or three component-library developers follow the quick start would
 inform this more than any metric here. It does not block the release.
 
-## Left out of 0.2.0
+## Not planned
 
 Editing outside Storybook, sharing links, merging concurrent edits, hooks or
 full-program execution, running untrusted code, and new adapters.
