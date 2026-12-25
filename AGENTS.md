@@ -2,8 +2,8 @@
 
 `storybook-live-code-sandbox` is a design-system-agnostic npm package that gives Storybook one
 persistent live-composition workspace. Stories send their displayed source to a dedicated sandbox
-story; individual previews never mount drawers or providers. The published package is `0.1.2`;
-`main` carries the unpublished `0.2.0`.
+story; individual previews never mount drawers or providers. The published package is `0.2.0`,
+an alpha.
 
 ## Repository gotchas
 
@@ -73,8 +73,7 @@ inside the Storybook preview boundary.
 ## What is open
 
 `docs/PRODUCTION_READINESS.md` is the authority on status and the only roadmap; read it rather than
-relying on a summary here. `0.2.0` is prepared but **not published**: publication is a separate,
-explicitly approved step.
+relying on a summary here. Publishing a version is a separate, explicitly approved step.
 
 Investigate and propose before implementing. Source edits, dependency changes, publishing,
 releases, and external mutations require explicit authorization.
