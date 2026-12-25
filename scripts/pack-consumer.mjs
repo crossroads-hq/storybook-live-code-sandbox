@@ -92,24 +92,16 @@ try {
 } catch {
   errors.push("a public entry point could not be imported");
 }
-// NodeNext resolution is stricter than a bundler's: an import without its file
-// extension silently turns the public types into `any`.
-fs.writeFileSync(path.join(consumer, "types-check.mts"), `
-import type { LiveCodeRegistryItem, LiveCodeSandboxProvider } from "${packageJson.name}";
-import type { withLiveCodeSandbox } from "${packageJson.name}/preview";
-import type { requestLiveCodeSandboxOpen } from "${packageJson.name}/events";
-import type { addStoryToSandboxStorage } from "${packageJson.name}/storage";
-import type { defaultLiveCodeSandboxArtifact } from "${packageJson.name}/artifacts/default";
-import type { createCrossroadsUIArtifact } from "${packageJson.name}/artifacts/crossroads-ui";
-type IsAny<T> = 0 extends 1 & T ? true : false;
-const isAny: [
-  IsAny<LiveCodeRegistryItem>, IsAny<Parameters<typeof LiveCodeSandboxProvider>[0]>,
-  IsAny<Parameters<typeof withLiveCodeSandbox>[0]>, IsAny<Parameters<typeof requestLiveCodeSandboxOpen>[0]>,
-  IsAny<Parameters<typeof addStoryToSandboxStorage>[0]>, IsAny<typeof defaultLiveCodeSandboxArtifact>,
-  IsAny<Parameters<typeof createCrossroadsUIArtifact>[0]>,
-] = [false, false, false, false, false, false, false];
-void isAny;
-`);
+// NodeNext resolution is stricter than a bundler's: a declaration that imports
+// its neighbor without a file extension loses its types. Library checking stays
+// on, because that is what reports it.
+const typedSpecifiers = Object.entries(packageJson.exports)
+  .filter(([, entry]) => entry.types)
+  .map(([subpath]) => path.posix.join(packageJson.name, subpath));
+fs.writeFileSync(
+  path.join(consumer, "types-check.mts"),
+  typedSpecifiers.map((specifier, index) => `export type * as entry${index} from "${specifier}";\n`).join(""),
+);
 for (const resolution of ["nodenext", "bundler"]) {
   try {
     execFileSync(process.execPath, [
