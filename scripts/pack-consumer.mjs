@@ -2,7 +2,9 @@
 // that it works as a published package would. The linked example cannot show a
 // file missing from the tarball, an undeclared dependency, or a second React.
 //
-//   node scripts/pack-consumer.mjs <directory> [--react <version>] [--storybook <version>]
+//   node scripts/pack-consumer.mjs <directory> [--react <version>] [--storybook <version>] [--tarball <file>]
+//
+// Without --tarball it packs the current checkout.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -39,7 +41,7 @@ function findPackageCopies(directory, name) {
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { react: { type: "string" }, storybook: { type: "string" } },
+  options: { react: { type: "string" }, storybook: { type: "string" }, tarball: { type: "string" } },
 });
 if (positionals.length !== 1) throw new Error("Name the directory to create the consumer in.");
 const consumer = path.resolve(positionals[0]);
@@ -50,7 +52,8 @@ fs.cpSync(example, consumer, {
   filter: (source) => !generated.has(path.basename(source)),
 });
 // npm still runs the prepare build here, and its output mixes with --json, so the file itself is read.
-run("npm", ["pack", "--ignore-scripts", "--pack-destination", consumer], root);
+if (values.tarball) fs.copyFileSync(values.tarball, path.join(consumer, path.basename(values.tarball)));
+else run("npm", ["pack", "--ignore-scripts", "--pack-destination", consumer], root);
 const filename = fs.readdirSync(consumer).find((name) => name.endsWith(".tgz"));
 const tarball = fs.readFileSync(path.join(consumer, filename));
 const integrity = `sha512-${createHash("sha512").update(tarball).digest("base64")}`;
