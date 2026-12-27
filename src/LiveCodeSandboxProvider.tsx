@@ -1,6 +1,6 @@
 import { isolateHistory, undo } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import { LiveContext, LiveError, LivePreview, LiveProvider } from "react-live";
 import * as React from "react";
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -481,7 +481,13 @@ export function LiveCodeSandboxProvider({
   const focusEditor = useCallback(() => {
     // The narrow layout shows one pane at a time, so the editor may only appear with the next render.
     setActiveWorkspaceTab("code");
-    scheduleFocus(() => editorViewRef.current?.focus());
+    scheduleFocus(() => {
+      const view = editorViewRef.current;
+      if (!view) return;
+      view.focus();
+      // A short window keeps the scroll position of the component list, which can hide the inserted line.
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { yMargin: 48 }) });
+    });
   }, [scheduleFocus]);
 
   const insertText = useCallback((text: string, offset: number) => {
