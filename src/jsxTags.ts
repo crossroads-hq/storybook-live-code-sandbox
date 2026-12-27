@@ -66,9 +66,9 @@ export const findPropTarget = (tags: JsxTag[], cursor: number, componentName: st
   return matches.filter((tag) => tag.from <= cursor).at(-1) ?? matches[0] ?? null;
 };
 
-const CODE_LINE = /^\s*(?:import\s*(?:["'{*]|\{\}|[\w$]+\s*(?:,|from\b))|export\s+(?:default|const|let|var|\{|\*)|(?:const|let|var)\s+[\w$[{]+[^\n]*=|return\s*(?:<>|\()|render\s*\(|\/\/|\/\*)/m;
-const ARROW_BEFORE_ELEMENT = /=>\s*\(?\s*<>/;
-const SEMICOLON_AFTER_ELEMENT = /<>\s*\)?\s*;/;
+const CODE_LINE = /^\s*(?:import(?:\s+type)?\s*(?:["'{*]|[\w$]+\s*(?:,\s*[{*]|from\s*["']))|export\s+(?:default|const|let|var|\{|\*)|(?:const|let|var)\s+[\w$[{]+[^\n]*=|return\s*(?:<>|\()|render\s*\(|\/\/|\/\*)/m;
+const ARROW_BEFORE_ELEMENT = /(?:\)|=\s*[\w$]+)\s*=>\s*\(?\s*<>/;
+const SEMICOLON_AFTER_ELEMENT = /<>\s*\)?\s*;[ \t]*$/m;
 
 /**
  * Whether the preview would print part of the draft instead of running it. Only

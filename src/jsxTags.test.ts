@@ -43,6 +43,8 @@ describe("code shown as text", () => {
   it.each([
     'import { Button } from "./Button";\n<Button />',
     'import Button from "./Button";\n<Button />',
+    'import type { Meta } from "@storybook/react-vite";\n<Button />',
+    'import Button, { Icon } from "./Button";\n<Button />',
     'import "./button.css";\n<Button />',
     "<Button />;",
     "<Button>A</Button>\n  ;",
@@ -69,6 +71,10 @@ describe("code shown as text", () => {
     "{/* note */}\n<Button />",
     'See <a href="https://example.com">https://example.com</a> &nbsp; <b>now</b>',
     "constant <Button /> exported",
+    "Read the <a>docs</a>; then start",
+    "<Badge />; <Badge />",
+    "import data from the menu <Button />",
+    "Next => <Button />",
   ])("leaves %j alone", (draft) => {
     expect(hasCodeShownAsText(draft)).toBe(false);
   });

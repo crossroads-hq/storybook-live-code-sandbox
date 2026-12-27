@@ -25,7 +25,7 @@ export function SandboxChip({ ui, ...props }: SandboxChipProps & { ui?: LiveCode
   return (
     <span className={props.className} data-color={props.color} data-density={props.density} data-pressed={props.pressed || undefined} title={props.title}>
       <button type="button" aria-label={props.ariaLabel} aria-pressed={props.pressed} disabled={props.disabled} onClick={props.onClick}>{props.label}</button>
-      {props.onDelete ? <button type="button" aria-label={props.deleteLabel} onClick={props.onDelete}><span aria-hidden="true">×</span></button> : null}
+      {props.onDelete ? <button type="button" aria-label={props.deleteLabel} onClick={props.onDelete}>×</button> : null}
     </span>
   );
 }

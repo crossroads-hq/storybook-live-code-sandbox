@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openSandbox } from "./helpers";
+import { editor, openSandbox } from "./helpers";
 
 test("respects dark, reduced-motion, forced-color, and RTL preferences", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", forcedColors: "active", reducedMotion: "reduce" });
@@ -39,15 +39,19 @@ test("names the component list by what it shows", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Component groups" })).toHaveCount(0);
 });
 
-test("keeps notifications inside the workspace at Storybook's default height", async ({ page }) => {
-  await page.setViewportSize({ width: 1140, height: 560 });
+for (const [width, height] of [[1140, 560], [640, 400], [320, 256]] as const) test(`keeps notifications inside the workspace at ${width} by ${height}`, async ({ page }) => {
   await openSandbox(page);
-  await page.getByRole("button", { name: /^Button\b/ }).click();
+  // A failure has the longest message, so it needs the most room.
+  await editor(page).fill("<MissingComponent />");
   await page.getByRole("button", { name: "Run code" }).click();
+  await page.setViewportSize({ width, height });
 
   const workspace = await page.getByRole("region", { name: "Live code sandbox" }).boundingBox();
-  const notification = await page.locator(".sb-live-code-sandbox__toast").boundingBox();
+  const toast = page.locator(".sb-live-code-sandbox__toast");
+  await expect(toast).toBeVisible();
+  const notification = await toast.boundingBox();
   if (!workspace || !notification) throw new Error("The workspace or its notification is not visible.");
+  expect(notification.x).toBeGreaterThan(workspace.x);
   expect(notification.x + notification.width).toBeLessThan(workspace.x + workspace.width);
   expect(notification.y + notification.height).toBeLessThan(workspace.y + workspace.height);
 });

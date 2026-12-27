@@ -265,6 +265,21 @@ describe("LiveCodeSandboxProvider", () => {
     expect(screen.queryByRole("button", { name: /^Button\b/ })).not.toBeInTheDocument();
   });
 
+  it("drops a category filter that a changed registry no longer offers", async () => {
+    const user = userEvent.setup();
+    const sandbox = (items: typeof registry) => (
+      <LiveCodeSandboxProvider registry={items} scope={{ Button, Card, IconButton, Link }} storageKey="changed-registry" />
+    );
+    const { rerender } = render(sandbox(registry));
+    await user.click(screen.getByText("Actions"));
+    expect(screen.queryByRole("button", { name: /^Card\b/ })).not.toBeInTheDocument();
+
+    rerender(sandbox(registry.filter((item) => item.name === "Button" || item.name === "Card")));
+
+    expect(screen.queryByRole("group", { name: "Component groups" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Card\b/ })).toBeInTheDocument();
+  });
+
   it("inserts a component selected from an adapted search field", async () => {
     const user = userEvent.setup();
     render(

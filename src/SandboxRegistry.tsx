@@ -102,19 +102,24 @@ export function SandboxRegistry({
       otherCount: Array.from(small).reduce((total, category) => total + (counts.get(category) ?? 0), 0),
     };
   }, [visualRegistry]);
+  // The registry can change while a filter is on; a category it no longer names must not hide the rest.
+  const currentCategory = categoryModel.categories.includes(activeCategory) ||
+    (activeCategory === OTHER_CATEGORY && categoryModel.categories.length > 0 && categoryModel.otherCount > 0)
+    ? activeCategory
+    : "";
   const visibleItems = useMemo(() => {
     const query = filter.trim().toLowerCase();
     return visualRegistry.filter((item) => {
-      const categoryMatches = !activeCategory ||
-        (activeCategory === OTHER_CATEGORY
+      const categoryMatches = !currentCategory ||
+        (currentCategory === OTHER_CATEGORY
           ? Boolean(item.category && categoryModel.small.has(item.category))
-          : item.category === activeCategory);
+          : item.category === currentCategory);
       if (!categoryMatches) return false;
       return !query || [item.name, item.category, item.description].some((value) =>
         value?.toLowerCase().includes(query),
       );
     });
-  }, [activeCategory, categoryModel.small, filter, visualRegistry]);
+  }, [currentCategory, categoryModel.small, filter, visualRegistry]);
   const suggestedProps = selectedItem?.props
     ? sortSuggestedProps(selectedItem.props.filter(
         (prop) => prop.name !== "children" && !usedPropNames.includes(prop.name),
@@ -178,21 +183,21 @@ export function SandboxRegistry({
           />
           {/* With no category large enough to name, the only filters would be All and an identical Other. */}
           {categoryModel.categories.length > 0 ? <div className="sb-live-code-sandbox__categoryFilters" aria-label="Component groups" role="group">
-            <SandboxChip label={<>All <span>{visualRegistry.length}</span></>} onClick={() => onCategoryChange("")} pressed={!activeCategory} ui={ui} />
+            <SandboxChip label={<>All <span>{visualRegistry.length}</span></>} onClick={() => onCategoryChange("")} pressed={!currentCategory} ui={ui} />
             {categoryModel.categories.map((category) => (
               <SandboxChip
                 key={category}
                 label={<>{category} <span>{categoryModel.counts.get(category)}</span></>}
-                onClick={() => onCategoryChange(activeCategory === category ? "" : category)}
-                pressed={activeCategory === category}
+                onClick={() => onCategoryChange(currentCategory === category ? "" : category)}
+                pressed={currentCategory === category}
                 ui={ui}
               />
             ))}
             {categoryModel.otherCount > 0 ? (
               <SandboxChip
                 label={<>Other <span>{categoryModel.otherCount}</span></>}
-                onClick={() => onCategoryChange(activeCategory === OTHER_CATEGORY ? "" : OTHER_CATEGORY)}
-                pressed={activeCategory === OTHER_CATEGORY}
+                onClick={() => onCategoryChange(currentCategory === OTHER_CATEGORY ? "" : OTHER_CATEGORY)}
+                pressed={currentCategory === OTHER_CATEGORY}
                 ui={ui}
               />
             ) : null}

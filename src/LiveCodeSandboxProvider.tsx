@@ -52,7 +52,7 @@ type Notice = {
   tone: "status" | "warning";
 };
 
-const CODE_AS_TEXT_HINT = "some code appears as text. Only JSX runs here, so remove imports, declarations, and semicolons.";
+const CODE_AS_TEXT_HINT = "some code appears as text. Only JSX runs here, so remove the rest.";
 
 type PendingRun = {
   code: string;
