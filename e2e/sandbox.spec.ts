@@ -33,7 +33,7 @@ test("supports fallback search, tabs, and modal keyboard behavior", async ({ pag
 
   await page.getByRole("searchbox", { name: "Search components" }).fill("Button");
   await expect(editor(page)).not.toContainText("Button");
-  await page.getByRole("button", { name: "Button", exact: true }).press("Enter");
+  await page.getByRole("button", { name: /^Button\b/ }).press("Enter");
   await expect(editor(page)).toContainText("<Button");
   await expect(editor(page)).toBeFocused();
 
@@ -177,7 +177,7 @@ test("composes with props, checkpoints, undo, and reset", async ({ page }) => {
   await openSandbox(page);
   const run = page.getByRole("button", { name: "Run code" });
 
-  await page.getByRole("button", { name: "Button", exact: true }).click();
+  await page.getByRole("button", { name: /^Button\b/ }).click();
   await editor(page).press("ControlOrMeta+End");
   await page.getByRole("button", { name: "Choose size value" }).click();
   await page.getByRole("button", { name: "Set size to sm" }).click();
@@ -262,8 +262,23 @@ test("shows the inserted code at 400% zoom", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 256 });
   await openSandbox(page);
 
-  await page.getByRole("button", { name: "Button", exact: true }).click();
+  await page.getByRole("button", { name: /^Button\b/ }).click();
 
   await expect(editor(page)).toBeFocused();
   await expect(editor(page).locator(".cm-line").last()).toBeInViewport({ ratio: 1 });
+});
+
+test("says so when pasted code appears as text", async ({ page }) => {
+  await openSandbox(page);
+  const warning = page.locator('.sb-live-code-sandbox__toast[role="alert"]');
+
+  await editor(page).fill('import { Button } from "./Button";\n\n<Button label="Pasted" />;');
+  await page.getByRole("button", { name: "Run code" }).click();
+  await expect(preview(page).getByRole("button", { name: "Pasted" })).toBeVisible();
+  await expect(warning).toContainText("some code appears as text");
+
+  await editor(page).fill('<Button label="Pasted" />');
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("button", { name: "Run code" }).click();
+  await expect(page.getByRole("status")).toContainText("Preview updated.");
 });

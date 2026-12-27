@@ -260,9 +260,24 @@ describe("LiveCodeSandboxProvider", () => {
     expect(screen.queryByText("Layout")).not.toBeInTheDocument();
     await user.click(screen.getByText("Other"));
 
-    expect(screen.getByRole("button", { name: "Card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Card\b/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unavailable: unavailable" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Button" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Button\b/ })).not.toBeInTheDocument();
+  });
+
+  it("drops a category filter that a changed registry no longer offers", async () => {
+    const user = userEvent.setup();
+    const sandbox = (items: typeof registry) => (
+      <LiveCodeSandboxProvider registry={items} scope={{ Button, Card, IconButton, Link }} storageKey="changed-registry" />
+    );
+    const { rerender } = render(sandbox(registry));
+    await user.click(screen.getByText("Actions"));
+    expect(screen.queryByRole("button", { name: /^Card\b/ })).not.toBeInTheDocument();
+
+    rerender(sandbox(registry.filter((item) => item.name === "Button" || item.name === "Card")));
+
+    expect(screen.queryByRole("group", { name: "Component groups" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Card\b/ })).toBeInTheDocument();
   });
 
   it("inserts a component selected from an adapted search field", async () => {
@@ -290,7 +305,7 @@ describe("LiveCodeSandboxProvider", () => {
     const user = userEvent.setup();
     renderSandbox("props");
 
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     expect(editorText()).toContain("Save</Button>");
     expect(editorText()).toContain("disabled");
     expect(screen.getByRole("tab", { name: "Props" })).toHaveAttribute("aria-selected", "true");
@@ -311,7 +326,7 @@ describe("LiveCodeSandboxProvider", () => {
     await user.click(screen.getByRole("button", { name: "Choose variant value" }));
     expect(screen.getByLabelText("variant values")).toBeInTheDocument();
     await user.click(within(screen.getByLabelText("Sandbox sidebar views")).getByRole("tab", { name: "Components" }));
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     await user.click(screen.getByRole("button", { name: "Choose variant value" }));
     expect(screen.getByLabelText("variant values")).toBeInTheDocument();
   });
@@ -329,7 +344,7 @@ describe("LiveCodeSandboxProvider", () => {
 
     const preview = screen.getByLabelText("Composition preview");
     await waitFor(() => expect(preview).toHaveTextContent("Card"));
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
 
     expect(editorText()).toContain("Save</Button>");
     expect(preview).toHaveTextContent("Card");
@@ -392,7 +407,7 @@ describe("LiveCodeSandboxProvider", () => {
     sync("<Broken />");
     expect(await screen.findByText(/Preview could not render:.*Broken preview/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    await user.click(screen.getByRole("button", { name: "Close notification" }));
     sync("<Card />");
     await waitFor(() => expect(preview).toHaveTextContent("Card"));
 
@@ -519,7 +534,7 @@ describe("LiveCodeSandboxProvider", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Sandbox registry hid 2 invalid component entries.",
     );
-    expect(screen.getByRole("button", { name: "Button" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Button\b/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Missing" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unsafe" })).not.toBeInTheDocument();
   });
@@ -541,7 +556,7 @@ describe("LiveCodeSandboxProvider", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Sandbox registry hid 3 invalid component entries.",
     );
-    expect(screen.getByRole("button", { name: "Button" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Button\b/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "BadCategory" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "BadExample" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "BadProps" })).not.toBeInTheDocument();
@@ -550,7 +565,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("creates an interval checkpoint and lets the user delete then undo it", async () => {
     const user = userEvent.setup();
     renderSandbox("history", 2);
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     await user.click(screen.getByRole("button", { name: "Choose variant value" }));
     await user.click(screen.getByRole("button", { name: "Set variant to primary" }));
 
@@ -581,7 +596,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("resets code and all history after confirmation without leaving the view", async () => {
     const user = userEvent.setup();
     renderSandbox("reset", 1);
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByRole("dialog", { name: "Reset sandbox?" })).toBeInTheDocument();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reset" }));
@@ -660,7 +675,7 @@ describe("LiveCodeSandboxProvider", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("was left unchanged");
     expect(editorText()).toBe("<Card />");
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     act(() => window.dispatchEvent(new Event("pagehide")));
     expect(window.localStorage.getItem("invalid-initial-storage")).toBe("not-json");
 
@@ -725,7 +740,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("flushes the latest draft when the page is hidden", async () => {
     const user = userEvent.setup();
     renderSandbox("pagehide-flush");
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
 
     act(() => window.dispatchEvent(new Event("pagehide")));
 
@@ -806,7 +821,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("keeps Undo when another tab changes the code", async () => {
     const user = userEvent.setup();
     renderSandbox("remote-undo");
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     const draft = editorText();
     act(() => window.dispatchEvent(new StorageEvent("storage", {
       key: "remote-undo",
@@ -826,7 +841,7 @@ describe("LiveCodeSandboxProvider", () => {
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "newer-tab", newValue: newer })));
     expect(screen.getByRole("alert")).toHaveTextContent("was left unchanged");
 
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     act(() => window.dispatchEvent(new Event("pagehide")));
     expect(window.localStorage.getItem("newer-tab")).toBe(newer);
   });
@@ -843,7 +858,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("adds a prop to the component's tag wherever the cursor is", async () => {
     const user = userEvent.setup();
     renderSandbox("prop-target");
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     const view = EditorView.findFromDOM(screen.getByRole("textbox"));
     act(() => view?.dispatch({ selection: { anchor: view.state.doc.length } }));
     await user.click(screen.getByRole("button", { name: "Add advancedProp prop" }));
@@ -865,14 +880,14 @@ describe("LiveCodeSandboxProvider", () => {
         <LiveCodeSandboxProvider checkpointInterval={1} registry={registry} scope={{ Button, Card, IconButton, Link }} storageKey="strict" />
       </StrictMode>,
     );
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     expect(screen.getAllByRole("button", { name: /^Restore 1 insertions/ })).toHaveLength(1);
   });
 
   it("marks the restored checkpoint", async () => {
     const user = userEvent.setup();
     renderSandbox("pressed", 1);
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(editorText()).toBe("");
     await user.click(screen.getByRole("button", { name: /^Restore 1 insertions/ }));
@@ -913,11 +928,11 @@ describe("LiveCodeSandboxProvider", () => {
   it("moves focus somewhere useful when a control removes itself", async () => {
     const user = userEvent.setup();
     renderSandbox("focus", 1);
-    await user.click(screen.getByRole("button", { name: "Button" }));
+    await user.click(screen.getByRole("button", { name: /^Button\b/ }));
     await user.click(screen.getByRole("button", { name: "Add advancedProp prop" }));
     await user.click(screen.getAllByRole("button", { name: /^Delete 1 insertions/ })[0]!);
     await waitFor(() => expect(screen.getByRole("button", { name: /^Restore 1 insertions/ })).toHaveFocus());
-    await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    await user.click(screen.getByRole("button", { name: "Close notification" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Run code" })).toHaveFocus());
 
     await user.click(screen.getByRole("button", { name: /^Delete 1 insertions/ }));
@@ -955,7 +970,7 @@ describe("LiveCodeSandboxProvider", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("Full", "QuotaExceededError");
     });
-    await user.click(screen.getByRole("button", { name: "Card" }));
+    await user.click(screen.getByRole("button", { name: /^Card\b/ }));
     expect(await screen.findByText(/Sandbox storage is full/)).toBeInTheDocument();
     expect(() => addStoryToSandboxStorage({ storageKey: "retry-write", code: "<Link />", storyName: "Link" }))
       .toThrow("could not be saved");
@@ -967,7 +982,7 @@ describe("LiveCodeSandboxProvider", () => {
   it("saves pending edits on unmount", async () => {
     const user = userEvent.setup();
     const view = renderSandbox("unmount-flush");
-    await user.click(screen.getByRole("button", { name: "Card" }));
+    await user.click(screen.getByRole("button", { name: /^Card\b/ }));
     view.unmount();
     expect(safeParseStorage(window.localStorage.getItem("unmount-flush")).code).toBe("<Card />");
   });
@@ -1003,7 +1018,7 @@ describe("LiveCodeSandboxProvider", () => {
     });
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
-    await user.click(screen.getByRole("button", { name: "Card" }));
+    await user.click(screen.getByRole("button", { name: /^Card\b/ }));
     act(() => window.dispatchEvent(new Event("pagehide")));
     expect(safeParseStorage(window.localStorage.getItem("cleared")).code).toBe("<Card />");
   });

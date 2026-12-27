@@ -2,7 +2,7 @@
   "contractVersion": "0.1",
   "package": {
     "name": "storybook-live-code-sandbox",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "repository": "https://github.com/tsviser/storybook-live-code-sandbox",
     "defaultBranch": "main"
   },

@@ -115,7 +115,7 @@ export type LiveCodeRegistryItem = {
 };
 ```
 
-Entries appear unless `sandboxVisible` is `false` or `disabledReason` is set. Categories create single-select filters; categories with fewer than three visible components are combined under `Other`. Props are ordered required, high, normal, advanced, then alphabetically.
+Entries appear unless `sandboxVisible` is `false` or `disabledReason` is set. Categories create single-select filters; categories with fewer than three visible components are combined under `Other`, and a registry with only small categories shows no filters. Props are ordered required, high, normal, advanced, then alphabetically.
 
 The provider validates selectable entries against the runtime scope before
 rendering them. Invalid entries fail closed and produce an accessible warning.
