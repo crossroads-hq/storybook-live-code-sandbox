@@ -122,7 +122,7 @@ export function SandboxRegistry({
     : [];
 
   return (
-    <aside aria-label="Sandbox sidebar" className="sb-live-code-sandbox__registry" id={workspacePanelId} role={workspacePanelId ? "tabpanel" : undefined}>
+    <div aria-label="Sandbox sidebar" className="sb-live-code-sandbox__registry" id={workspacePanelId} role={workspacePanelId ? "tabpanel" : "complementary"}>
       <div className="sb-live-code-sandbox__registryHeader">
         <SandboxTabs
           ariaLabel="Sandbox sidebar views"
@@ -262,6 +262,6 @@ export function SandboxRegistry({
           ) : <p className="sb-live-code-sandbox__empty">No remaining prop suggestions.</p>}
         </div>
       )}
-    </aside>
+    </div>
   );
 }

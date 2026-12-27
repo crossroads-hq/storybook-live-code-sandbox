@@ -256,3 +256,14 @@ test("keeps dialogs inside a small window", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("shows the inserted code at 400% zoom", async ({ page }) => {
+  // 1280 by 1024 at 400%, the size WCAG 1.4.10 uses for reflow.
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openSandbox(page);
+
+  await page.getByRole("button", { name: "Button", exact: true }).click();
+
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page).locator(".cm-line").last()).toBeInViewport({ ratio: 1 });
+});
