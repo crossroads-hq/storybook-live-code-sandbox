@@ -25,7 +25,7 @@ export function SandboxChip({ ui, ...props }: SandboxChipProps & { ui?: LiveCode
   return (
     <span className={props.className} data-color={props.color} data-density={props.density} data-pressed={props.pressed || undefined} title={props.title}>
       <button type="button" aria-label={props.ariaLabel} aria-pressed={props.pressed} disabled={props.disabled} onClick={props.onClick}>{props.label}</button>
-      {props.onDelete ? <button type="button" aria-label={props.deleteLabel} onClick={props.onDelete}>×</button> : null}
+      {props.onDelete ? <button type="button" aria-label={props.deleteLabel} onClick={props.onDelete}><span aria-hidden="true">×</span></button> : null}
     </span>
   );
 }
@@ -179,7 +179,7 @@ export function SandboxNotification({ ui, ...props }: SandboxNotificationProps &
     <div className={`sb-live-code-sandbox__toast sb-live-code-sandbox__toast--${props.tone}`} role={props.tone === "warning" ? "alert" : undefined}>
       <span>{props.message}</span>
       {props.actionLabel && props.onAction ? <button type="button" onClick={props.onAction}>{props.actionLabel}</button> : null}
-      <button type="button" aria-label="Dismiss notification" onClick={props.onDismiss}>Close</button>
+      <button type="button" aria-label="Close notification" onClick={props.onDismiss}>Close</button>
     </div>
   );
 }

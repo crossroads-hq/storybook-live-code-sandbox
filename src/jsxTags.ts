@@ -65,3 +65,23 @@ export const findPropTarget = (tags: JsxTag[], cursor: number, componentName: st
   const matches = tags.filter((tag) => tag.name === componentName);
   return matches.filter((tag) => tag.from <= cursor).at(-1) ?? matches[0] ?? null;
 };
+
+const CODE_LINE = /^\s*(?:import\s*(?:["'{*]|\{\}|[\w$]+\s*(?:,|from\b))|export\s+(?:default|const|let|var|\{|\*)|(?:const|let|var)\s+[\w$[{]+[^\n]*=|return\s*(?:<>|\()|render\s*\(|\/\/|\/\*)/m;
+const ARROW_BEFORE_ELEMENT = /=>\s*\(?\s*<>/;
+const SEMICOLON_AFTER_ELEMENT = /<>\s*\)?\s*;/;
+
+/**
+ * Whether the preview would print part of the draft instead of running it. Only
+ * JSX runs, so an import, a declaration, an arrow function, or a closing
+ * semicolon at the top level is text. Text inside an element is left alone.
+ */
+export const hasCodeShownAsText = (code: string): boolean => {
+  let topLevel = "";
+  const fragment = parseJsxSource(code).topNode.getChild("ExpressionStatement")?.firstChild;
+  for (let child = fragment?.firstChild; child; child = child.nextSibling) {
+    if (child.name === "JSXText") topLevel += code.slice(child.from - WRAPPER_LENGTH, child.to - WRAPPER_LENGTH);
+    else if (child.name === "JSXEscape") topLevel += "{}";
+    else if (child.name === "JSXElement") topLevel += "<>";
+  }
+  return CODE_LINE.test(topLevel) || ARROW_BEFORE_ELEMENT.test(topLevel) || SEMICOLON_AFTER_ELEMENT.test(topLevel);
+};

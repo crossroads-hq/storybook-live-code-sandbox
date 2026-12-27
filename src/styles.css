@@ -326,6 +326,8 @@
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__toast,
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { position: fixed; }
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__dialogBackdrop { padding: 4px; }
+  /* Fixed to the window, so the offset includes the space around the workspace. */
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__toast { inset-inline-end: 40px; bottom: 40px; max-width: min(420px, calc(100% - 80px)); }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -450,4 +452,5 @@
 
 @media (max-width: 720px) and (max-height: 560px) {
   .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) { grid-template-rows: auto auto auto minmax(320px, 1fr); }
+  .sb-live-code-sandbox:not(.sb-live-code-sandbox--managed) .sb-live-code-sandbox__toast { inset-inline-end: 24px; bottom: 24px; max-width: calc(100% - 48px); }
 }

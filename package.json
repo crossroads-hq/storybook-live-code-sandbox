@@ -1,6 +1,6 @@
 {
   "name": "storybook-live-code-sandbox",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Preview-iframe Storybook live composition sandbox built with CodeMirror and react-live.",
   "repository": {
     "type": "git",

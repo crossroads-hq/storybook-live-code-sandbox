@@ -27,7 +27,7 @@ import {
   validateJsx,
   writeSandboxStorage,
 } from "./editorState.js";
-import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags.js";
+import { findPropTarget, getJsxTagAtCursor, getJsxTags, hasCodeShownAsText } from "./jsxTags.js";
 import type {
   LiveCodeCheckpoint,
   LiveCodeRegistryItem,
@@ -43,7 +43,7 @@ import "./styles.css";
 
 type Notice = {
   actionLabel?: string;
-  /** True for a failed Run, which stops applying once the draft changes. */
+  /** True for a problem with the draft that was run. It stops applying once the draft changes. */
   aboutDraft?: boolean;
   /** A new id renders a new alert, so the same failure is announced again. */
   id?: number;
@@ -51,6 +51,8 @@ type Notice = {
   onAction?: () => void;
   tone: "status" | "warning";
 };
+
+const CODE_AS_TEXT_HINT = "some code appears as text. Only JSX runs here, so remove imports, declarations, and semicolons.";
 
 type PendingRun = {
   code: string;
@@ -666,13 +668,15 @@ export function LiveCodeSandboxProvider({
   const completeRun = useCallback((run: PendingRun) => {
     setState((current) => ({ ...current, lastSuccessfulCode: run.code }));
     setPendingRun((current) => current?.id === run.id ? null : current);
-    setNotice({ message: run.code.trim() ? "Preview updated." : "Preview cleared.", tone: "status" });
+    setNotice(hasCodeShownAsText(run.code)
+      ? { aboutDraft: true, id: run.id, message: `Preview updated, but ${CODE_AS_TEXT_HINT}`, tone: "warning" }
+      : { message: run.code.trim() ? "Preview updated." : "Preview cleared.", tone: "status" });
     setActiveWorkspaceTab("preview");
   }, []);
 
   const failRun = useCallback((run: PendingRun, message: string) => {
     setPendingRun((current) => current?.id === run.id ? null : current);
-    setNotice({ aboutDraft: true, message: `Preview was not updated: ${message}`, tone: "warning" });
+    setNotice({ aboutDraft: true, message: `Preview was not updated: ${message}${hasCodeShownAsText(run.code) ? `. Also, ${CODE_AS_TEXT_HINT}` : ""}`, tone: "warning" });
   }, []);
 
   const copy = useCallback(async () => {
@@ -737,7 +741,7 @@ export function LiveCodeSandboxProvider({
             {toolbarActions}
           </div>
         </div>
-        <div className="sb-live-code-sandbox__checkpoints" aria-label="Rollback checkpoints">
+        <div className="sb-live-code-sandbox__checkpoints" aria-label="Rollback checkpoints" role="group">
           <strong>History</strong>
           <span className="sb-live-code-sandbox__checkpointProgress">
             {state.checkpointInterval === 0 ? "Insert checkpoints off" : `${state.insertionActionCount}/${state.checkpointInterval}`}

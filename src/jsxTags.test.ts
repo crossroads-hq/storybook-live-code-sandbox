@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPropTarget, getJsxTagAtCursor, getJsxTags } from "./jsxTags.js";
+import { findPropTarget, getJsxTagAtCursor, getJsxTags, hasCodeShownAsText } from "./jsxTags.js";
 
 const code = '<Card title="a > b"><Menu.Item onSelect={() => 1} {...rest} aria-label="x" /></Card><Button />';
 
@@ -36,5 +36,40 @@ describe("JSX tags", () => {
     expect(findPropTarget(tags, buttons.length, "Button")?.from).toBe(18);
     expect(findPropTarget(tags, 0, "Card")?.from).toBe(10);
     expect(findPropTarget(tags, 0, "Missing")).toBeNull();
+  });
+});
+
+describe("code shown as text", () => {
+  it.each([
+    'import { Button } from "./Button";\n<Button />',
+    'import Button from "./Button";\n<Button />',
+    'import "./button.css";\n<Button />',
+    "<Button />;",
+    "<Button>A</Button>\n  ;",
+    "const x = 1;\n<Button>{x}</Button>",
+    "const { x } = props;\n<Button />",
+    "export const Primary = () => <Button />",
+    "export default <Button />",
+    "() => <Button />",
+    "() => (\n  <Button />\n)",
+    "return <Button />",
+    "render(<Button />)",
+    "// note\n<Button />",
+  ])("recognizes %j", (draft) => {
+    expect(hasCodeShownAsText(draft)).toBe(true);
+  });
+
+  it.each([
+    "",
+    "<Button />\n<Card />",
+    "Import duties are due; return the form. Let us know = soon",
+    '<p>import x from "y";</p>',
+    "<Button onClick={() => <Card />} />",
+    '{["a"].map((value) => <Button key={value}>{value}</Button>)}',
+    "{/* note */}\n<Button />",
+    'See <a href="https://example.com">https://example.com</a> &nbsp; <b>now</b>',
+    "constant <Button /> exported",
+  ])("leaves %j alone", (draft) => {
+    expect(hasCodeShownAsText(draft)).toBe(false);
   });
 });

@@ -53,6 +53,10 @@ export const liveCodeRegistry: LiveCodeRegistryItem[] = [
 ];
 ```
 
+Categories become filters above the component list. A category with fewer than
+three components is combined with the other small ones under `Other`, and a
+registry with only small categories shows no filters.
+
 Items are shown unless `sandboxVisible` is `false` or `disabledReason` is set.
 Selectable items must have unique names, exist in the runtime scope, and expose
 at least one safe, insertable example. Invalid items are hidden with a warning;

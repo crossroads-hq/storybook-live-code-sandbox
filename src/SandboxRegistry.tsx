@@ -176,7 +176,8 @@ export function SandboxRegistry({
             ui={ui}
             value={filter}
           />
-          <div className="sb-live-code-sandbox__categoryFilters" aria-label="Component groups">
+          {/* With no category large enough to name, the only filters would be All and an identical Other. */}
+          {categoryModel.categories.length > 0 ? <div className="sb-live-code-sandbox__categoryFilters" aria-label="Component groups" role="group">
             <SandboxChip label={<>All <span>{visualRegistry.length}</span></>} onClick={() => onCategoryChange("")} pressed={!activeCategory} ui={ui} />
             {categoryModel.categories.map((category) => (
               <SandboxChip
@@ -195,11 +196,11 @@ export function SandboxRegistry({
                 ui={ui}
               />
             ) : null}
-          </div>
+          </div> : null}
           <div className="sb-live-code-sandbox__registryList">
             {visibleItems.map((item) => (
               <SandboxButton
-                ariaLabel={item.disabledReason ? `${item.name}: unavailable` : item.name}
+                ariaLabel={item.disabledReason ? `${item.name}: unavailable` : undefined}
                 className={item.disabledReason ? "is-unavailable" : undefined}
                 key={item.name}
                 onClick={() => {
@@ -208,7 +209,7 @@ export function SandboxRegistry({
                 }}
                 ui={ui}
               >
-                <span>{item.name}</span>
+                <span>{item.name}</span>{" "}
                 {item.description ? <small>{item.description}</small> : null}
               </SandboxButton>
             ))}
@@ -237,7 +238,7 @@ export function SandboxRegistry({
                       ui={ui}
                     />
                     {isExpanded ? (
-                      <div className="sb-live-code-sandbox__propValues" aria-label={`${prop.name} values`}>
+                      <div className="sb-live-code-sandbox__propValues" aria-label={`${prop.name} values`} role="group">
                         {values.map((value) => (
                           <SandboxChip
                             ariaLabel={`Set ${prop.name} to ${value}`}

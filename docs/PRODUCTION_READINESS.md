@@ -2,8 +2,8 @@
 
 Status: **alpha; not production-ready**
 
-Version: `0.2.0`, published on npm 2026-12-25 from `ff9b74e` (tag `v0.2.0`).
-`0.2.1` is prepared on `main` and not published.
+Version: `0.2.1`, published on npm 2026-12-27 from `ac5449a` (tag `v0.2.1`).
+`0.2.2` is prepared and not published.
 
 Last reviewed: 2026-12-27
 
@@ -60,6 +60,9 @@ A Chromium session on 2026-12-27 checked the npm version of `0.2.0` at 200% and
 axe. It found that inserted code could be out of view at 400% zoom (#81), which
 `0.2.1` fixes. It used no screen reader, Safari, or real phone, so #29 stays
 open for those.
+
+The quick start was also followed in a new Vite and Storybook 11.1 project with
+`0.2.1`. It works. `0.2.2` fixes what got in the way (#83).
 
 ## Releasing
 

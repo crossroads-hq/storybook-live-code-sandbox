@@ -54,6 +54,11 @@ literally, which is usually not what the author intended.
 `noInline` mode, which this package does not use. Writing it does not fail; it
 prints.
 
+The sandbox recognizes these patterns at the top level of a draft, except a bare
+quoted string. A run that prints one still updates the preview, and a warning
+says that some code appears as text. The check reads the syntax tree, so text
+inside an element, such as `<p>import x from "y"</p>`, does not trigger it.
+
 ## Statements do not execute
 
 A declaration followed by a use is the most common way to be misled, because the
